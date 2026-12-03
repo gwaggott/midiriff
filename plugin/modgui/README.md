@@ -25,7 +25,7 @@ host compatibility. Replace them with actual host captures after visual
 validation.
 
 The read-only piano strip spans C2–C7 (MIDI 36–96). Green indicates an
-observed held pitch, red fades to the idle key colour over 1.5 seconds after
+observed held pitch, red fades to the idle key colour over 1 second after
 release. Note-slot updates are coalesced once per browser frame, with no
 continuous animation loop or polling. The strip uses monitored output snapshots,
 not raw MIDI, so very fast retriggers and pitches outside the displayed six

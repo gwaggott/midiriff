@@ -52,7 +52,7 @@
 .mr-pedal{{{cns}}} .mr-io { position:absolute; z-index:35; }
 .mr-pedal{{{cns}}} .mr-in { left:-11px; }
 .mr-pedal{{{cns}}} .mr-out { right:-11px; }
-.mr-pedal{{{cns}}} .mr-audio { top:95px; }
+.mr-pedal{{{cns}}} .mr-audio { top:60px; }
 .mr-pedal{{{cns}}} .mr-midi { top:137px; }
 
 /* Read-only note activity. Only changed keys are updated; the browser fades
@@ -68,8 +68,8 @@
 .mr-pedal{{{cns}}} .mr-white { flex:1 1 0; min-width:0; height:100%; background:#dce6eb; border-radius:0 0 3px 3px; }
 .mr-pedal{{{cns}}} .mr-black { position:absolute; top:0; z-index:2; width:1.8%; height:62%; transform:translateX(-50%); background:#202d39; border-radius:0 0 2px 2px; }
 .mr-pedal{{{cns}}} .mr-key.held { background:#35d786; animation:none; }
-.mr-pedal{{{cns}}} .mr-white.released { animation:mr-white-release 1.5s linear; }
-.mr-pedal{{{cns}}} .mr-black.released { animation:mr-black-release 1.5s linear; }
+.mr-pedal{{{cns}}} .mr-white.released { animation:mr-white-release 1s linear; }
+.mr-pedal{{{cns}}} .mr-black.released { animation:mr-black-release 1s linear; }
 @keyframes mr-white-release { from { background-color:#ef5350; } to { background-color:#dce6eb; } }
 @keyframes mr-black-release { from { background-color:#ef5350; } to { background-color:#202d39; } }
 .mr-pedal{{{cns}}} .mr-octaves { position:relative; height:13px; margin-top:3px; color:#91aebd; font-size:9px; line-height:11px; }
