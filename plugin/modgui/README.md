@@ -37,3 +37,15 @@ release. Note-slot updates are coalesced once per browser frame, with no
 continuous animation loop or polling. The strip uses monitored output snapshots,
 not raw MIDI, so very fast retriggers and pitches outside the displayed six
 lowest held notes may not appear. The numeric note displays remain unchanged.
+
+## Input peak hold
+
+The input meter marks the model's typical training-audio peak range of
+−17 to −1 dBFS. The amber marker holds the highest recent observed level
+for three seconds, then falls at 12 dB per second, never below the live
+meter. The numerical maximum remains until clicked or the input gain
+changes. At 0 dBFS or above the peak indication turns red. This indicates
+full-scale model input, not necessarily hardware clipping. Peak tracking
+uses the existing monitored input_level output, so it cannot guarantee
+capture of individual sample peaks between host updates. No DSP or LV2
+port changes are needed. Preview images predate this meter refinement.

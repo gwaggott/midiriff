@@ -105,7 +105,8 @@ The LV2 bundle also includes a browser-based MOD GUI for MOD/MODEP hosts,
 including piStomp. No separate plugin build or URI is required. It exposes
 the model, input and noise gate, MIDI and expression, sustain and audio
 output settings, along with an input meter, model status, six active-note
-readouts and a five-octave piano activity display. Held notes are green;
+readouts and a five-octave piano activity display. The input meter includes
+peak hold, a resettable maximum and the model's typical −17 to −1 dBFS range. Held notes are green;
 released notes fade from red over one second. The display reflects the
 host's monitored note snapshots rather than a complete MIDI event stream.
 

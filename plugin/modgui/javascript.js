@@ -10,6 +10,63 @@ function (event) {
     var q = function (selector) { return root.querySelector(selector); };
     var text = function (selector, value) { var el = q(selector); if (el) el.textContent = value; };
     var active = function (selector, name, on) { var el = q(selector); if (el) el.classList.toggle(name, on); };
+    // The host reports a decaying block peak; this is not a sample-accurate
+    // maximum. Each GUI instance has its own peak state and one-shot timer.
+    var peakHoldMs = 3000, peakFallDbPerSecond = 12, peakFloor = -60;
+    function nowMs() { return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now(); }
+    function drawPeak() {
+        var db = state.markerPeak, marker = q('.mr-peak-marker');
+        if (marker) {
+            marker.style.left = Math.max(0.5, Math.min(99.5, (db + 60) / 60 * 100)) + '%';
+            marker.classList.toggle('visible', db > peakFloor);
+            marker.classList.toggle('overload', db >= 0);
+        }
+        var max = state.maximumPeak;
+        text('.mr-peak-reset', 'Peak: ' + (max === undefined ? '—' : max <= -90 ? '−∞' : max.toFixed(1)) + ' dB');
+        active('.mr-peak-reset', 'overload', max >= 0);
+    }
+    function stopPeakTimer() {
+        if (state.peakTimer !== undefined) clearTimeout(state.peakTimer);
+        state.peakTimer = undefined;
+    }
+    function resetPeak() {
+        stopPeakTimer();
+        state.maximumPeak = undefined;
+        state.markerPeak = peakFloor;
+        state.peakHoldUntil = 0;
+        state.peakLastUpdate = nowMs();
+        drawPeak();
+    }
+    function advancePeak(now) {
+        var elapsed = Math.max(0, now - Math.max(state.peakLastUpdate, state.peakHoldUntil));
+        state.markerPeak = Math.max(peakFloor, state.markerPeak - peakFallDbPerSecond * elapsed / 1000);
+        state.peakLastUpdate = now;
+    }
+    function schedulePeak() {
+        stopPeakTimer();
+        var live = Math.max(peakFloor, state.input_level === undefined ? peakFloor : state.input_level);
+        if (state.markerPeak <= live || state.markerPeak <= peakFloor || root.isConnected === false) return;
+        state.peakTimer = setTimeout(function () {
+            state.peakTimer = undefined;
+            if (root.isConnected === false) return;
+            advancePeak(nowMs());
+            state.markerPeak = Math.max(state.markerPeak, Math.max(peakFloor, state.input_level));
+            drawPeak();
+            schedulePeak();
+        }, Math.max(100, state.peakHoldUntil - nowMs()));
+    }
+    function updatePeak(value) {
+        if (state.markerPeak === undefined) resetPeak();
+        var now = nowMs();
+        advancePeak(now);
+        if (value > state.markerPeak) {
+            state.markerPeak = value;
+            state.peakHoldUntil = now + peakHoldMs;
+        }
+        if (state.maximumPeak === undefined || value > state.maximumPeak) state.maximumPeak = value;
+        drawPeak();
+        schedulePeak();
+    }
     function refreshPiano() {
         state.pianoQueued = false;
         var next = {}, previous = state.pianoHeld || {};
@@ -67,12 +124,16 @@ function (event) {
     function update(symbol, raw) {
         var value = Number(raw);
         if (!isFinite(value)) return;
+        var previousValue = state[symbol];
         state[symbol] = value;
+        if (symbol === 'input_gain' && previousValue !== undefined && previousValue !== value) resetPeak();
         if (symbol === ':bypass' || symbol === 'note_count' || /^note_[1-6]$/.test(symbol)) queuePiano();
         if (symbol === 'input_level') {
             var fill = q('.mr-meter-fill');
             if (fill) fill.style.width = Math.max(0, Math.min(100, (value + 60) / 60 * 100)) + '%';
             active('.mr-meter-fill', 'hot', value >= -1);
+            active('.mr-meter-fill', 'overload', value >= 0);
+            updatePeak(value);
             text('.mr-level', value <= -90 ? '−∞ dB' : value.toFixed(1) + ' dB');
         } else if (symbol === 'note_count') {
             text('.mr-note-count', Math.round(value) + (value === 1 ? ' note on' : ' notes on'));
@@ -91,6 +152,17 @@ function (event) {
         }
     }
     if (event.type === 'start') {
+        resetPeak();
+        var reset = q('.mr-peak-reset');
+        if (reset && !reset._mrPeakBound) {
+            reset._mrPeakBound = true;
+            reset.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+            reset.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                resetPeak();
+            });
+        }
         var ports = event.ports || [];
         for (var j = 0; j < ports.length; ++j) update(ports[j].symbol, ports[j].value);
     } else if (event.symbol) update(event.symbol, event.value);
