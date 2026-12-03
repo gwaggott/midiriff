@@ -9,6 +9,8 @@
         modgui:iconTemplate <modgui/icon.html> ;
         modgui:stylesheet <modgui/stylesheet.css> ;
         modgui:javascript <modgui/javascript.js> ;
+        modgui:screenshot <modgui/screenshot.png> ;
+        modgui:thumbnail <modgui/thumbnail.png> ;
         modgui:brand "MidiRiff" ;
         modgui:label "MidiRiff" ;
         modgui:port

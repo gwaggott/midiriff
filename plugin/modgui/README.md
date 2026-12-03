@@ -19,5 +19,7 @@ under GPL-3.0-or-later.
 
 Initial implementation: test controls, output monitoring, model switching,
 bypass, pedalboard reload, multiple instances and connector positioning on
-MODEP. Capture actual host screenshots and thumbnails after visual validation;
-the current metadata intentionally does not claim to include screenshots.
+MODEP. The included screenshot.png and thumbnail.png are provisional illustrations
+of the GUI layout, not captures from a running host. Both are included for
+host compatibility. Replace them with actual host captures after visual
+validation.

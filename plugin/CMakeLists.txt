@@ -90,7 +90,7 @@ if("lv2" IN_LIST G2M_PLUGIN_FORMATS)
   file(MAKE_DIRECTORY "${gui_target}")
   configure_file("${gui_source}/modgui.ttl" "${G2M_LV2_BUNDLE}/modgui.ttl" COPYONLY)
   configure_file("${gui_source}/icon.html.in" "${gui_target}/icon.html" @ONLY)
-  foreach(asset stylesheet.css javascript.js knob-teal.png README.md)
+  foreach(asset stylesheet.css javascript.js knob-teal.png screenshot.png thumbnail.png README.md)
     configure_file("${gui_source}/${asset}" "${gui_target}/${asset}" COPYONLY)
   endforeach()
   add_test(NAME modgui_bundle COMMAND ${CMAKE_COMMAND}
