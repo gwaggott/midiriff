@@ -10,6 +10,40 @@ function (event) {
     var q = function (selector) { return root.querySelector(selector); };
     var text = function (selector, value) { var el = q(selector); if (el) el.textContent = value; };
     var active = function (selector, name, on) { var el = q(selector); if (el) el.classList.toggle(name, on); };
+    function refreshPiano() {
+        state.pianoQueued = false;
+        var next = {}, previous = state.pianoHeld || {};
+        if (state[':bypass'] !== 1 && state.note_count !== 0) {
+            for (var i = 1; i <= 6; ++i) {
+                var pitch = state['note_' + i];
+                if (pitch >= 36 && pitch <= 96 && pitch === Math.floor(pitch)) next[pitch] = true;
+            }
+        }
+        Object.keys(previous).forEach(function (pitch) {
+            if (next[pitch]) return;
+            var key = q('[data-pitch="' + pitch + '"]');
+            if (key) {
+                key.classList.remove('held');
+                key.classList.add('released');
+            }
+        });
+        Object.keys(next).forEach(function (pitch) {
+            if (previous[pitch]) return;
+            var key = q('[data-pitch="' + pitch + '"]');
+            if (key) {
+                key.classList.remove('released');
+                key.classList.add('held');
+            }
+        });
+        state.pianoHeld = next;
+    }
+    function queuePiano() {
+        if (state.pianoQueued) return;
+        state.pianoQueued = true;
+        // Coalesce the sorted output slots; a single update is not a MIDI event.
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(refreshPiano);
+        else setTimeout(refreshPiano, 16);
+    }
     function modelName(value) {
         var select = q('select[mod-port-symbol="model_choice"]');
         if (select) for (var i = 0; i < select.options.length; ++i)
@@ -34,13 +68,14 @@ function (event) {
         var value = Number(raw);
         if (!isFinite(value)) return;
         state[symbol] = value;
+        if (symbol === ':bypass' || symbol === 'note_count' || /^note_[1-6]$/.test(symbol)) queuePiano();
         if (symbol === 'input_level') {
             var fill = q('.mr-meter-fill');
             if (fill) fill.style.width = Math.max(0, Math.min(100, (value + 60) / 60 * 100)) + '%';
             active('.mr-meter-fill', 'hot', value >= -1);
             text('.mr-level', value <= -90 ? '−∞ dB' : value.toFixed(1) + ' dB');
         } else if (symbol === 'note_count') {
-            text('.mr-note-count', Math.round(value) + ' notes on');
+            text('.mr-note-count', Math.round(value) + (value === 1 ? ' note on' : ' notes on'));
         } else if (/^note_[1-6]$/.test(symbol)) {
             var selector = '[data-note="' + symbol.slice(-1) + '"]';
             var pitch = Math.round(value);
