@@ -1,0 +1,23 @@
+# MidiRiff MOD GUI
+
+Native MOD/MODEP pedalboard interface. The DSP and native LVGL UI are unchanged.
+All writable LV2 parameters use host-managed widgets; read-only status uses
+the MOD monitored-output callback. Six note displays show the lowest held
+pitches, not guitar strings. Bypass is the host's normal bypass.
+
+The model list is generated from G2M_BUNDLED_MODELS in build order. "Model
+file" selects the existing external-model state; this GUI does not implement
+a file browser. Use the native desktop UI or a host that supports the file
+state to choose a custom file. MODEP factory presets remain in the settings
+dialog.
+
+The teal knob filmstrip is reused from
+https://github.com/tothoseofus/GuitarMidi-LV2/tree/master/hardware/moddevices/gui/modgui
+(GPL-3.0-or-later; copyright notices in that project's LICENSE: Gerald Mwangi
+and Ken Spanks). The filmstrip is retained unmodified. The GUI is distributed
+under GPL-3.0-or-later.
+
+Initial implementation: test controls, output monitoring, model switching,
+bypass, pedalboard reload, multiple instances and connector positioning on
+MODEP. Capture actual host screenshots and thumbnails after visual validation;
+the current metadata intentionally does not claim to include screenshots.

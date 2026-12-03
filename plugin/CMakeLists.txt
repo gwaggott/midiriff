@@ -70,6 +70,34 @@ target_compile_definitions(midiriff PUBLIC
 
 set(G2M_PLUGIN_BIN ${CMAKE_BINARY_DIR}/bin)
 set(G2M_LV2_BUNDLE ${G2M_PLUGIN_BIN}/midiriff.lv2)
+
+# MOD/MODEP UI resources: DPF writes the manifest reference, but custom GUI
+# metadata and assets are ours. configure_file tracks edits to the resources
+# even when no C++ files have changed. The existing package copies the bundle.
+if("lv2" IN_LIST G2M_PLUGIN_FORMATS)
+  set(G2M_MODGUI_MODEL_OPTIONS "<option value=\"0\">Model file</option>")
+  set(model_index 0)
+  foreach(model ${bundled_files})
+    math(EXPR model_index "${model_index} + 1")
+    get_filename_component(model_label "${model}" NAME_WE)
+    string(REPLACE "&" "&amp;" model_label "${model_label}")
+    string(REPLACE "<" "&lt;" model_label "${model_label}")
+    string(REPLACE ">" "&gt;" model_label "${model_label}")
+    string(APPEND G2M_MODGUI_MODEL_OPTIONS "<option value=\"${model_index}\">${model_label}</option>")
+  endforeach()
+  set(gui_source "${CMAKE_CURRENT_SOURCE_DIR}/modgui")
+  set(gui_target "${G2M_LV2_BUNDLE}/modgui")
+  file(MAKE_DIRECTORY "${gui_target}")
+  configure_file("${gui_source}/modgui.ttl" "${G2M_LV2_BUNDLE}/modgui.ttl" COPYONLY)
+  configure_file("${gui_source}/icon.html.in" "${gui_target}/icon.html" @ONLY)
+  foreach(asset stylesheet.css javascript.js knob-teal.png README.md)
+    configure_file("${gui_source}/${asset}" "${gui_target}/${asset}" COPYONLY)
+  endforeach()
+  add_test(NAME modgui_bundle COMMAND ${CMAKE_COMMAND}
+    "-DBUNDLE=${G2M_LV2_BUNDLE}" "-DMODEL_COUNT=${bundled_count}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_modgui.cmake")
+endif()
+
 set(G2M_LV2_INSTALL_DIR "$ENV{HOME}/.lv2" CACHE PATH "Where `cmake --install` puts midiriff.lv2")
 set(G2M_VST3_INSTALL_DIR "$ENV{HOME}/.vst3" CACHE PATH "Where `cmake --install` puts midiriff.vst3")
 set(G2M_CLAP_INSTALL_DIR "$ENV{HOME}/.clap" CACHE PATH "Where `cmake --install` puts midiriff.clap")

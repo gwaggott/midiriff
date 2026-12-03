@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+.mr-pedal{{{cns}}} { position:relative; box-sizing:border-box; width:600px; height:464px; border:2px solid #34566b; border-radius:12px; background:#101c28; color:#e6f3fa; font:13px Arial,Helvetica,sans-serif; box-shadow:0 8px 20px #0006; overflow:visible; }
+.mr-pedal{{{cns}}} .mr-handle { position:absolute; inset:0; z-index:20; cursor:move; }
+.mr-pedal{{{cns}}} .mr-content { position:absolute; inset:10px 12px; z-index:25; display:flex; flex-direction:column; gap:9px; pointer-events:none; }
+.mr-pedal{{{cns}}} .mr-head { display:flex; justify-content:space-between; align-items:center; height:45px; box-sizing:border-box; padding:5px 12px; background:#192d3c; border-radius:6px; }
+.mr-pedal{{{cns}}} .mr-title { font-size:23px; line-height:24px; font-weight:bold; }
+.mr-pedal{{{cns}}} .mr-subtitle { color:#91aebd; font-size:9px; letter-spacing:1px; line-height:12px; }
+.mr-pedal{{{cns}}} .mr-power-wrap { display:flex; align-items:center; gap:7px; }
+.mr-pedal{{{cns}}} .mr-led { width:9px; height:9px; border-radius:50%; background:#596e7b; }
+.mr-pedal{{{cns}}} .mr-led.on { background:#43c69a; box-shadow:0 0 7px #43c69a; }
+.mr-pedal{{{cns}}} .mr-led.off { background:#596e7b; box-shadow:none; }
+.mr-pedal{{{cns}}} .mr-power { pointer-events:auto; cursor:pointer; min-width:72px; padding:6px 9px; text-align:center; border-radius:4px; background:#173f49; border:1px solid #408c99; color:#90e5ee; font-weight:bold; font-size:11px; }
+.mr-pedal{{{cns}}} .mr-power:after { content:"ACTIVE"; }
+.mr-pedal{{{cns}}} .mr-power.on { background:#304653; border-color:#526979; color:#b8c7d0; }
+.mr-pedal{{{cns}}} .mr-power.on:after { content:"BYPASS"; }
+.mr-pedal{{{cns}}} .mr-panel { box-sizing:border-box; border:1px solid #34566b; border-radius:6px; background:#192d3c; padding:8px 10px; min-width:0; }
+.mr-pedal{{{cns}}} h3 { margin:0 0 6px; padding:0; font-size:11px; line-height:13px; letter-spacing:.35px; font-weight:bold; color:#70c9dc; }
+.mr-pedal{{{cns}}} .mr-model { height:67px; }
+.mr-pedal{{{cns}}} .mr-model-row { display:flex; align-items:center; gap:12px; }
+.mr-pedal{{{cns}}} .mr-model-choice { flex:1; }
+.mr-pedal{{{cns}}} .mr-model-choice > span { display:none; }
+.mr-pedal{{{cns}}} .mr-model-info { flex:1; display:flex; flex-direction:column; min-width:0; font-size:11px; line-height:15px; color:#91aebd; }
+.mr-pedal{{{cns}}} .mr-model-status { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mr-pedal{{{cns}}} .mr-model-status.ready { color:#70e2b8; }
+.mr-pedal{{{cns}}} .mr-model-status.error { color:#ffad9d; }
+.mr-pedal{{{cns}}} .mr-grid { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:137px 106px; gap:9px; }
+.mr-pedal{{{cns}}} .mr-knobs { display:flex; justify-content:space-between; gap:3px; }
+.mr-pedal{{{cns}}} .mr-knob-control { min-width:0; flex:1; text-align:center; font-size:10px; line-height:14px; color:#d8e7ef; }
+.mr-pedal{{{cns}}} .mr-knob { pointer-events:auto; cursor:ns-resize; width:52px; height:52px; margin:1px auto; background:url(/resources/knob-teal.png{{{ns}}}) no-repeat 0 0; background-size:auto 52px; }
+.mr-pedal{{{cns}}} .mr-value { pointer-events:auto; font-size:10px; line-height:14px; min-height:14px; color:#70c9dc; white-space:nowrap; }
+.mr-pedal{{{cns}}} .mr-meter-row { display:flex; align-items:center; gap:6px; margin-top:6px; }
+.mr-pedal{{{cns}}} .mr-meter { height:8px; background:#0b1520; border-radius:3px; overflow:hidden; flex:1; }
+.mr-pedal{{{cns}}} .mr-meter-fill { width:0; height:100%; background:#43c69a; }
+.mr-pedal{{{cns}}} .mr-meter-fill.hot { background:#ff9e63; }
+.mr-pedal{{{cns}}} .mr-level { min-width:55px; font-size:10px; color:#91aebd; text-align:right; }
+.mr-pedal{{{cns}}} .mr-fields { display:grid; grid-template-columns:1fr 1fr; gap:6px 8px; }
+.mr-pedal{{{cns}}} .mr-field { display:block; min-width:0; margin:0; }
+.mr-pedal{{{cns}}} .mr-field > span { display:block; font-size:10px; line-height:14px; color:#a5bfcc; }
+.mr-pedal{{{cns}}} select { pointer-events:auto; cursor:pointer; box-sizing:border-box; display:block; width:100%; height:25px; padding:2px 5px; margin:0; border:1px solid #34566b; border-radius:4px; background:#0b1520; color:#e6f3fa; font:12px Arial,Helvetica,sans-serif; }
+.mr-pedal{{{cns}}} .mr-sustain-fields { display:grid; grid-template-columns:1.6fr .8fr .8fr; gap:7px; }
+.mr-pedal{{{cns}}} .mr-pedal-state { margin-top:7px; font-size:10px; color:#91aebd; }
+.mr-pedal{{{cns}}} .mr-pedal-state.down { color:#70e2b8; }
+.mr-pedal{{{cns}}} .mr-output-row { display:flex; align-items:center; gap:10px; }
+.mr-pedal{{{cns}}} .mr-output-row .mr-knob-control { flex:0 0 90px; }
+.mr-pedal{{{cns}}} .mr-output-row .mr-field { flex:1; }
+.mr-pedal{{{cns}}} .mr-notes { flex:1; min-height:68px; }
+.mr-pedal{{{cns}}} .mr-notes-head { display:flex; justify-content:space-between; align-items:center; }
+.mr-pedal{{{cns}}} .mr-note-count { font-size:11px; color:#91aebd; }
+.mr-pedal{{{cns}}} .mr-note-row { display:grid; grid-template-columns:repeat(6,1fr); gap:7px; }
+.mr-pedal{{{cns}}} .mr-note { text-align:center; padding:7px 0; font-size:15px; font-weight:bold; line-height:17px; border:1px solid #34566b; border-radius:4px; background:#0b1520; color:#526979; }
+.mr-pedal{{{cns}}} .mr-note.active { background:#173f49; border-color:#408c99; color:#90e5ee; }
+.mr-pedal{{{cns}}} .mr-io { position:absolute; z-index:35; }
+.mr-pedal{{{cns}}} .mr-in { left:-11px; }
+.mr-pedal{{{cns}}} .mr-out { right:-11px; }
+.mr-pedal{{{cns}}} .mr-audio { top:100px; }
+.mr-pedal{{{cns}}} .mr-midi { top:137px; }

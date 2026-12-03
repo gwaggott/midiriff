@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+function (event) {
+    'use strict';
+    if (event.type !== 'start' && event.type !== 'change') return;
+    var icon = event.icon;
+    var root = icon && (icon.jquery ? icon[0] : icon);
+    if (!root || !root.querySelector) return;
+    // Store state on this icon only; multiple instances must not share readings.
+    var state = root._midiriffStatus || (root._midiriffStatus = {});
+    var q = function (selector) { return root.querySelector(selector); };
+    var text = function (selector, value) { var el = q(selector); if (el) el.textContent = value; };
+    var active = function (selector, name, on) { var el = q(selector); if (el) el.classList.toggle(name, on); };
+    function modelName(value) {
+        var select = q('select[mod-port-symbol="model_choice"]');
+        if (select) for (var i = 0; i < select.options.length; ++i)
+            if (Number(select.options[i].value) === value) return select.options[i].text;
+        return value === 0 ? 'Model file' : 'Model ' + value;
+    }
+    function updateModel() {
+        var loaded = state.model_loaded, error = state.model_error;
+        var status = 'Waiting for model status', ready = false;
+        if (error === 1) status = 'Load failed' + (loaded >= 0 ? ' · using ' + modelName(loaded) : '');
+        else if (error === 2) status = 'Unsupported sample rate';
+        else if (loaded >= 0) { status = 'Loaded: ' + modelName(loaded); ready = true; }
+        else if (loaded === -1) status = 'No model loaded';
+        text('.mr-model-status', status);
+        var el = q('.mr-model-status');
+        if (el) el.title = status;
+        active('.mr-model-status', 'ready', ready);
+        active('.mr-model-status', 'error', error === 1 || error === 2);
+        text('.mr-model-format', state.model_format > 0 ? 'Format ' + state.model_format : 'Format —');
+    }
+    function update(symbol, raw) {
+        var value = Number(raw);
+        if (!isFinite(value)) return;
+        state[symbol] = value;
+        if (symbol === 'input_level') {
+            var fill = q('.mr-meter-fill');
+            if (fill) fill.style.width = Math.max(0, Math.min(100, (value + 60) / 60 * 100)) + '%';
+            active('.mr-meter-fill', 'hot', value >= -1);
+            text('.mr-level', value <= -90 ? '−∞ dB' : value.toFixed(1) + ' dB');
+        } else if (symbol === 'note_count') {
+            text('.mr-note-count', Math.round(value) + ' notes on');
+        } else if (/^note_[1-6]$/.test(symbol)) {
+            var selector = '[data-note="' + symbol.slice(-1) + '"]';
+            var pitch = Math.round(value);
+            var valid = pitch >= 0 && pitch <= 127;
+            var names = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+            text(selector, valid ? names[pitch % 12] + (Math.floor(pitch / 12) - 1) : '—');
+            active(selector, 'active', valid);
+        } else if (symbol === 'sustain_state') {
+            text('.mr-pedal-state', value >= 0.5 ? 'Pedal down' : 'Pedal released');
+            active('.mr-pedal-state', 'down', value >= 0.5);
+        } else if (symbol === 'model_loaded' || symbol === 'model_error' || symbol === 'model_format') {
+            updateModel();
+        }
+    }
+    if (event.type === 'start') {
+        var ports = event.ports || [];
+        for (var j = 0; j < ports.length; ++j) update(ports[j].symbol, ports[j].value);
+    } else if (event.symbol) update(event.symbol, event.value);
+}
