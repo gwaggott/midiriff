@@ -17,12 +17,19 @@ https://github.com/tothoseofus/GuitarMidi-LV2/tree/master/hardware/moddevices/gu
 and Ken Spanks). The filmstrip is retained unmodified. The GUI is distributed
 under GPL-3.0-or-later.
 
-Initial implementation: test controls, output monitoring, model switching,
-bypass, pedalboard reload, multiple instances and connector positioning on
-MODEP. The included screenshot.png and thumbnail.png are provisional illustrations
-of the GUI layout, not captures from a running host. Both are included for
-host compatibility. Replace them with actual host captures after visual
-validation.
+## Preview images
+
+![MidiRiff MOD GUI with held and recently released notes](screenshot.png)
+
+`screenshot.png` (600 × 569) and `thumbnail.png` (150 × 132) replace the
+initial mockups. They are background-removed preview illustrations derived
+from the active GUI capture, with a held note and a fading released note.
+They have been cropped and resized with transparency preserved; they are
+not pixel-exact host captures. Both are included in the LV2 bundle and
+referenced by `modgui.ttl` for host compatibility.
+
+Test controls, output monitoring, model switching, bypass, pedalboard
+reload, multiple instances and connector positioning on each target host.
 
 The read-only piano strip spans C2–C7 (MIDI 36–96). Green indicates an
 observed held pitch, red fades to the idle key colour over 1 second after

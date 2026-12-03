@@ -99,6 +99,20 @@ version 6 (float16) model, as the bundled ones are (projected too): the
 default `v1-0-alpha2-lite` takes 25 % of the Pi 4's real-time budget,
 `v1-0-alpha2` 38 %.
 
+## MOD / MODEP
+
+The LV2 bundle also includes a browser-based MOD GUI for MOD/MODEP hosts,
+including piStomp. No separate plugin build or URI is required. It exposes
+the model, input and noise gate, MIDI and expression, sustain and audio
+output settings, along with an input meter, model status, six active-note
+readouts and a five-octave piano activity display. Held notes are green;
+released notes fade from red over one second. The display reflects the
+host's monitored note snapshots rather than a complete MIDI event stream.
+
+![MidiRiff MOD GUI showing a held note and fading note activity](plugin/modgui/screenshot.png)
+
+See [the MOD GUI documentation](plugin/modgui/README.md) for details.
+
 ## Models
 
 A model is a `.g2m` file exported by the training code, which isn't

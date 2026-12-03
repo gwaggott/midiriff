@@ -9,6 +9,7 @@
         modgui:iconTemplate <modgui/icon.html> ;
         modgui:stylesheet <modgui/stylesheet.css> ;
         modgui:javascript <modgui/javascript.js> ;
+        # Background-removed previews of the active MOD GUI.
         modgui:screenshot <modgui/screenshot.png> ;
         modgui:thumbnail <modgui/thumbnail.png> ;
         modgui:brand "MidiRiff" ;
