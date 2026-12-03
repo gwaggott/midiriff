@@ -19,11 +19,12 @@ under GPL-3.0-or-later.
 
 ## Preview images
 
-![MidiRiff MOD GUI with held and recently released notes](screenshot.png)
+![MidiRiff MOD GUI with input peak hold and held and recently released notes](screenshot.png)
 
-`screenshot.png` (600 × 569) and `thumbnail.png` (150 × 132) replace the
-initial mockups. They are background-removed preview illustrations derived
-from the active GUI capture, with a held note and a fading released note.
+`screenshot.png` (600 × 633) and `thumbnail.png` (150 × 158) replace the
+previous previews. Both are derived from the same active piStomp GUI capture
+with input peak hold, training-range markers, a held note and fading released
+notes.
 They have been cropped and resized with transparency preserved; they are
 not pixel-exact host captures. Both are included in the LV2 bundle and
 referenced by `modgui.ttl` for host compatibility.
@@ -48,4 +49,6 @@ changes. At 0 dBFS or above the peak indication turns red. This indicates
 full-scale model input, not necessarily hardware clipping. Peak tracking
 uses the existing monitored input_level output, so it cannot guarantee
 capture of individual sample peaks between host updates. No DSP or LV2
-port changes are needed. Preview images predate this meter refinement.
+port changes are needed. Clicking the maximum clears it immediately; the next
+reported input level establishes a new maximum. Model changes do not explicitly
+reset the peak state. The moving marker disappears at the −60 dBFS display floor.
