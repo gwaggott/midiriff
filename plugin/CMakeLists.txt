@@ -75,26 +75,37 @@ set(G2M_LV2_BUNDLE ${G2M_PLUGIN_BIN}/midiriff.lv2)
 # metadata and assets are ours. configure_file tracks edits to the resources
 # even when no C++ files have changed. The existing package copies the bundle.
 if("lv2" IN_LIST G2M_PLUGIN_FORMATS)
-  set(G2M_MODGUI_MODEL_OPTIONS "")
-  set(model_index 0)
-  foreach(model ${bundled_files})
-    math(EXPR model_index "${model_index} + 1")
-    get_filename_component(model_label "${model}" NAME_WE)
-    string(REPLACE "&" "&amp;" model_label "${model_label}")
-    string(REPLACE "<" "&lt;" model_label "${model_label}")
-    string(REPLACE ">" "&gt;" model_label "${model_label}")
-    string(APPEND G2M_MODGUI_MODEL_OPTIONS "<option value=\"${model_index}\">${model_label}</option>")
-  endforeach()
+  find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
+  execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import rdflib"
+    RESULT_VARIABLE modgui_parser_status)
+  if(NOT modgui_parser_status EQUAL 0)
+    message(FATAL_ERROR "MOD GUI generation requires RDFLib: install with ${Python3_EXECUTABLE} -m pip install -r ${CMAKE_CURRENT_SOURCE_DIR}/cmake/modgui-requirements.txt")
+  endif()
   set(gui_source "${CMAKE_CURRENT_SOURCE_DIR}/modgui")
   set(gui_target "${G2M_LV2_BUNDLE}/modgui")
   file(MAKE_DIRECTORY "${gui_target}")
   configure_file("${gui_source}/modgui.ttl" "${G2M_LV2_BUNDLE}/modgui.ttl" COPYONLY)
-  configure_file("${gui_source}/icon.html.in" "${gui_target}/icon.html" @ONLY)
+  set(modgui_generator "${CMAKE_CURRENT_SOURCE_DIR}/cmake/generate_modgui.py")
+  set(modgui_command "${Python3_EXECUTABLE}" "${modgui_generator}"
+    --ttl "${G2M_LV2_BUNDLE}/midiriff_dsp.ttl"
+    --template "${gui_source}/icon.html.in" --output "${gui_target}/icon.html")
+  # Also generate on a direct LV2 target build after DPF writes the TTL.
+  add_custom_command(TARGET midiriff-lv2 POST_BUILD
+    COMMAND ${modgui_command} VERBATIM)
+  # DPF does not declare its TTL byproducts. Depend on the completed target,
+  # and run even when only the GUI template/generator has changed.
+  add_custom_target(midiriff-modgui ALL
+    COMMAND ${modgui_command}
+    BYPRODUCTS "${gui_target}/icon.html" VERBATIM)
+  add_dependencies(midiriff-modgui midiriff-lv2)
+  add_test(NAME modgui_options COMMAND ${modgui_command} --check)
+  add_test(NAME modgui_generator COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/test/test_modgui.py")
   foreach(asset stylesheet.css javascript.js knob-teal.png screenshot.png thumbnail.png README.md)
     configure_file("${gui_source}/${asset}" "${gui_target}/${asset}" COPYONLY)
   endforeach()
   add_test(NAME modgui_bundle COMMAND ${CMAKE_COMMAND}
-    "-DBUNDLE=${G2M_LV2_BUNDLE}" "-DMODEL_COUNT=${bundled_count}"
+    "-DBUNDLE=${G2M_LV2_BUNDLE}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_modgui.cmake")
 endif()
 
@@ -162,3 +173,7 @@ add_custom_target(midiriff-package
 foreach(format ${G2M_PLUGIN_FORMATS})
   add_dependencies(midiriff-package midiriff-${format})
 endforeach()
+
+if(TARGET midiriff-modgui)
+  add_dependencies(midiriff-package midiriff-modgui)
+endif()
