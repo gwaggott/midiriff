@@ -11,11 +11,14 @@ a file browser. Use the native desktop UI or a host that supports the file
 state to choose a custom file. MODEP factory presets remain in the settings
 dialog.
 
-The teal knob filmstrip is reused from
-https://github.com/tothoseofus/GuitarMidi-LV2/tree/master/hardware/moddevices/gui/modgui
-(GPL-3.0-or-later; copyright notices in that project's LICENSE: Gerald Mwangi
-and Ken Spanks). The filmstrip is retained unmodified. The GUI is distributed
-under GPL-3.0-or-later.
+The teal knob filmstrip is generated specifically for MidiRiff using
+`generate_knob.py`, with contributor-directed geometry and colours and
+AI-assisted implementation. It replaces the earlier GuitarMidi-LV2-inspired
+asset and does not load or embed third-party artwork. The generator and
+filmstrip are contributed under GPL-3.0-or-later to the extent copyright
+subsists. See [KNOB_ARTWORK.md](KNOB_ARTWORK.md) for reproduction instructions
+and configurable colour gradients, zones and independent meter layers.
+The GUI is distributed under GPL-3.0-or-later.
 
 ## Preview images
 
@@ -26,7 +29,8 @@ previous previews. Both are derived from the same active piStomp GUI capture
 with input peak hold, training-range markers, a held note and fading released
 notes.
 They have been cropped and resized with transparency preserved; they are
-not pixel-exact host captures. Both are included in the LV2 bundle and
+not pixel-exact host captures. They show the earlier knob design and will
+need refreshing after the new artwork has been tested in a host. Both are included in the LV2 bundle and
 referenced by `modgui.ttl` for host compatibility.
 
 Test controls, output monitoring, model switching, bypass, pedalboard
