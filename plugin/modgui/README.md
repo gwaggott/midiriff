@@ -23,14 +23,13 @@ The GUI is distributed under GPL-3.0-or-later.
 
 ![MidiRiff MOD GUI with input peak hold and held and recently released notes](screenshot.png)
 
-`screenshot.png` (600 × 633) and `thumbnail.png` (150 × 158) replace the
-previous previews. Both are derived from the same active piStomp GUI capture
-with input peak hold, training-range markers, a held note and fading released
-notes.
-They have been cropped and resized with transparency preserved; they are
-not pixel-exact host captures. They show the earlier knob design and will
-need refreshing after the new artwork has been tested in a host. Both are included in the LV2 bundle and
-referenced by `modgui.ttl` for host compatibility.
+`screenshot.png` (600 × 630) and `thumbnail.png` (150 × 158) are
+background-removed preview illustrations derived from an active piStomp
+GUI capture showing the segmented knobs at varied settings, input peak
+hold and held and recently released notes. Both use the same source image,
+resized with transparency preserved; they are not pixel-exact host
+captures. Both are included in the LV2 bundle and referenced by
+`modgui.ttl` for host compatibility.
 
 Test controls, output monitoring, model switching, bypass, pedalboard
 reload, multiple instances and connector positioning on each target host.
