@@ -5,11 +5,10 @@ All writable LV2 parameters use host-managed widgets; read-only status uses
 the MOD monitored-output callback. Six note displays show the lowest held
 pitches, not guitar strings. Bypass is the host's normal bypass.
 
-The model list is generated from G2M_BUNDLED_MODELS in build order. "Model
-file" selects the existing external-model state; this GUI does not implement
-a file browser. Use the native desktop UI or a host that supports the file
-state to choose a custom file. MODEP factory presets remain in the settings
-dialog.
+The model list is generated from G2M_BUNDLED_MODELS in build order and
+includes only bundled models, retaining their original parameter indices.
+Use the native desktop UI or a host that supports the file state to choose
+a custom model file. MODEP factory presets remain in the settings dialog.
 
 The teal knob filmstrip is generated specifically for MidiRiff using
 `generate_knob.py`, with contributor-directed geometry and colours and

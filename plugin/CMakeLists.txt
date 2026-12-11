@@ -75,7 +75,7 @@ set(G2M_LV2_BUNDLE ${G2M_PLUGIN_BIN}/midiriff.lv2)
 # metadata and assets are ours. configure_file tracks edits to the resources
 # even when no C++ files have changed. The existing package copies the bundle.
 if("lv2" IN_LIST G2M_PLUGIN_FORMATS)
-  set(G2M_MODGUI_MODEL_OPTIONS "<option value=\"0\">Model file</option>")
+  set(G2M_MODGUI_MODEL_OPTIONS "")
   set(model_index 0)
   foreach(model ${bundled_files})
     math(EXPR model_index "${model_index} + 1")
