@@ -152,6 +152,12 @@ function (event) {
         }
     }
     if (event.type === 'start') {
+        // MOD-UI may supply TTL defaults, not live monitored output values.
+        // Only change events establish model status for this GUI instance.
+        delete state.model_loaded;
+        delete state.model_format;
+        delete state.model_error;
+        updateModel();
         resetPeak();
         var reset = q('.mr-peak-reset');
         if (reset && !reset._mrPeakBound) {
@@ -164,6 +170,10 @@ function (event) {
             });
         }
         var ports = event.ports || [];
-        for (var j = 0; j < ports.length; ++j) update(ports[j].symbol, ports[j].value);
+        for (var j = 0; j < ports.length; ++j) {
+            var symbol = ports[j].symbol;
+            if (symbol === 'model_loaded' || symbol === 'model_format' || symbol === 'model_error') continue;
+            update(symbol, ports[j].value);
+        }
     } else if (event.symbol) update(event.symbol, event.value);
 }

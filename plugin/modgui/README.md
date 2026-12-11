@@ -43,6 +43,15 @@ continuous animation loop or polling. The strip uses monitored output snapshots,
 not raw MIDI, so very fast retriggers and pitches outside the displayed six
 lowest held notes may not appear. The numeric note displays remain unchanged.
 
+## Model status
+
+The GUI ignores the initial values of `model_loaded`, `model_format` and
+`model_error` in MOD-UI's start event, because they may be TTL defaults
+rather than current readings. It displays "Waiting for model status" until
+it receives an applicable monitored-output change. If the initial report
+is missed, the status can remain unknown until another report arrives
+(e.g. after changing models or reloading the page).
+
 ## Input peak hold
 
 The input meter marks the model's typical training-audio peak range of
