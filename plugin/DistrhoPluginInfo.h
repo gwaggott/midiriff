@@ -17,7 +17,7 @@
 #define DISTRHO_UI_CUSTOM_INCLUDE_PATH "LVGL.hpp"
 #define DISTRHO_UI_CUSTOM_WIDGET_TYPE DGL_NAMESPACE::LVGLTopLevelWidget
 #define DISTRHO_UI_DEFAULT_WIDTH 760
-#define DISTRHO_UI_DEFAULT_HEIGHT 480
+#define DISTRHO_UI_DEFAULT_HEIGHT 660
 #define DISTRHO_UI_USER_RESIZABLE 0
 #define DISTRHO_UI_FILE_BROWSER 1  // "Load file..." for the model
 #define DISTRHO_UI_URI "https://github.com/gwaggott/midiriff#ui"

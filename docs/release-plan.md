@@ -519,6 +519,32 @@ Each step is a commit on `player-release` with tests. CI runs from step 7.
      their default folders.)
    - Presets shared between formats (the user, 2026-11-08): one saved from
      LV2 loaded in CLAP.
+   **The MOD GUI's layout (2026-12-12)**, 760×660 (was 760×480): the panel
+   follows the MOD GUI (`plugin/modgui/`, contributed in PR 2), in its
+   colours:
+   - The title and presets on top, then a Model card (the menu, "Load
+     file...", "Loaded:" the model, its format and any error), then two
+     cards to a row: Input & noise gate | MIDI & expression, Sustain |
+     Audio output, each row's cards the same height.
+   - Arcs (knobs) for Gain, Onset, Gate and Release (logarithmic) and the
+     output Level: drag around the ring (`LV_OBJ_FLAG_ADV_HITTEST`, so only
+     the ring takes clicks), double-click for the default.
+   - Fields with their names above them, as the MOD GUI's; the Channel,
+     Range and CC keep their steppers (no 96- or 128-item menus). Sustain
+     gains the Sustain (pedal) parameter as a switch, and the pedal's state
+     as text instead of a light.
+   - The meter keeps the gate threshold mark and adds -17 / -1 under the
+     training range.
+   - Active notes: six fixed-width boxes for the note slots (the lowest six
+     notes on) and the count; a keyboard from C2 to C7 (36 white keys of
+     20 px), green while a note is on, fading from red to the key's colour
+     over a second once it ends (an LVGL animation, run by the wrapper's
+     60 fps timer). Like the MOD GUI's, it shows the six note slots, not
+     every MIDI event.
+   - Checked on Xvfb with `xte`: the layout, a knob dragged, a stepper and
+     a menu; held and released keys with a temporary demo patch (not
+     committed).
+   - Checked in a host by the user (2026-12-12): all working as expected.
 7. Resampler; CI for the three OSes; packaging; the README's host table.
    - The resampler: done 2026-11-08 ("Sample rates" above).
    - CI and packaging, written 2026-11-08, not yet run (nothing pushed).
