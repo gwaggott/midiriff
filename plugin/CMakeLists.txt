@@ -74,13 +74,30 @@ set(G2M_LV2_BUNDLE ${G2M_PLUGIN_BIN}/midiriff.lv2)
 # MOD/MODEP UI resources: DPF writes the manifest reference, but custom GUI
 # metadata and assets are ours. configure_file tracks edits to the resources
 # even when no C++ files have changed. The existing package copies the bundle.
-if("lv2" IN_LIST G2M_PLUGIN_FORMATS)
-  find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
-  execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import rdflib"
-    RESULT_VARIABLE modgui_parser_status)
-  if(NOT modgui_parser_status EQUAL 0)
-    message(FATAL_ERROR "MOD GUI generation requires RDFLib: install with ${Python3_EXECUTABLE} -m pip install -r ${CMAKE_CURRENT_SOURCE_DIR}/cmake/modgui-requirements.txt")
+# The MOD GUI needs Python 3.9+ with RDFLib at build time: AUTO builds it
+# when they are found and leaves it out (with a warning) when not.
+set(G2M_MODGUI AUTO CACHE STRING "MOD GUI in the LV2 bundle: ON, OFF or AUTO (when Python 3.9+ with RDFLib is found)")
+set_property(CACHE G2M_MODGUI PROPERTY STRINGS AUTO ON OFF)
+set(G2M_WITH_MODGUI OFF)
+if("lv2" IN_LIST G2M_PLUGIN_FORMATS AND NOT G2M_MODGUI STREQUAL "OFF")
+  find_package(Python3 3.9 COMPONENTS Interpreter)
+  set(modgui_parser_status 1)
+  if(Python3_Interpreter_FOUND)
+    execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import rdflib"
+      RESULT_VARIABLE modgui_parser_status OUTPUT_QUIET ERROR_QUIET)
   endif()
+  set(modgui_missing "the MOD GUI needs Python 3.9+ with RDFLib (python3-rdflib, or pip install -r ${CMAKE_CURRENT_SOURCE_DIR}/cmake/modgui-requirements.txt)")
+  if(modgui_parser_status EQUAL 0)
+    set(G2M_WITH_MODGUI ON)
+  elseif(G2M_MODGUI STREQUAL "ON")
+    message(FATAL_ERROR "G2M_MODGUI is ON, but ${modgui_missing}")
+  else()
+    message(WARNING "Building the LV2 plugin without its MOD GUI: ${modgui_missing}")
+  endif()
+endif()
+if(G2M_WITH_MODGUI)
+  # DPF adds <modgui.ttl> to the manifest; the GUI itself is ours (custom)
+  target_compile_definitions(midiriff PUBLIC DISTRHO_PLUGIN_USES_MODGUI=1 DISTRHO_PLUGIN_USES_CUSTOM_MODGUI=1)
   set(gui_source "${CMAKE_CURRENT_SOURCE_DIR}/modgui")
   set(gui_target "${G2M_LV2_BUNDLE}/modgui")
   file(MAKE_DIRECTORY "${gui_target}")

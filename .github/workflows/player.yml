@@ -69,7 +69,7 @@ jobs:
       - name: Configure
         shell: pwsh
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.configure }} 2>&1 | Tee-Object -FilePath configure.log
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DG2M_MODGUI=ON ${{ matrix.configure }} 2>&1 | Tee-Object -FilePath configure.log
           exit $LASTEXITCODE
 
       # Configure, build and test output also go to logs, whose errors the last step
@@ -89,7 +89,7 @@ jobs:
       # The package bundles the shareable models (MODELS.md), the default first, in a build of its
       # own: a build with bundled models runs only the bundled-model tests.
       - name: Configure the package
-        run: cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release ${{ matrix.configure }} "-DG2M_BUNDLED_MODELS=models/v1-0-alpha2-lite.g2m;models/v1-0-alpha2.g2m" -DG2M_PACKAGE_SHAREABLE=ON  # quoted for PowerShell
+        run: cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release -DG2M_MODGUI=ON ${{ matrix.configure }} "-DG2M_BUNDLED_MODELS=models/v1-0-alpha2-lite.g2m;models/v1-0-alpha2.g2m" -DG2M_PACKAGE_SHAREABLE=ON  # quoted for PowerShell
 
       - name: Build the package
         run: cmake --build build/release --parallel
