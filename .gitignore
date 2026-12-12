@@ -8,3 +8,4 @@ models/*
 compile_commands.json
 __pycache__/
 CLAUDE.local.md
+.venv/

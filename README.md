@@ -37,19 +37,18 @@ for the plan, the measurements and the reasons behind the design.
 
 Needs a C++17 compiler (GCC 11 or later), CMake 3.16+, OpenGL, and two git
 submodules: DPF in `external/dpf` and LVGL (the UI) in `external/lvgl`. The LV2 plugin's test needs the LV2 and lilv
-development packages; the standalone uses JACK when it's installed. LV2
-builds also need Python 3.9+ and RDFLib to generate the MOD GUI dropdowns
-from the plugin's metadata. On Ubuntu 24.04:
+development packages; the standalone uses JACK when it's installed. The LV2
+plugin's MOD GUI needs Python 3.9+ with RDFLib at build time, to generate its
+dropdowns from the plugin's metadata; without them the LV2 plugin is built
+without it (`-DG2M_MODGUI=ON` makes it required, `OFF` leaves it out). On
+Ubuntu 24.04:
 
 ```bash
 git submodule update --init --recursive
 sudo apt install build-essential cmake pkg-config lv2-dev liblilv-dev lilv-utils libjack-jackd2-dev \
   libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libdbus-1-dev
 sudo apt install jalv sordi   # optional: run the plugin outside a DAW, validate its TTL
-sudo apt install python3 python3-venv
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r plugin/cmake/modgui-requirements.txt
+sudo apt install python3-rdflib   # for the MOD GUI (or pip install -r plugin/cmake/modgui-requirements.txt)
 ```
 
 ```bash

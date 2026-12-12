@@ -21,13 +21,20 @@ for artwork generation and configuration.
 
 ## Building the GUI
 
-LV2 builds require Python 3.9 or newer and RDFLib. Install the build dependency
-from the repository root before configuring CMake (use an activated Python
-virtual environment where needed):
+The GUI needs Python 3.9 or newer with RDFLib (6.1 or later) at build time:
+a distribution's package (`python3-rdflib` on Debian and Ubuntu), or, from
+the repository root (in a virtual environment where needed; `.venv/` is
+git-ignored):
 
 ```sh
 python -m pip install -r plugin/cmake/modgui-requirements.txt
 ```
+
+`G2M_MODGUI` chooses whether the LV2 bundle has the GUI: `AUTO` (the
+default) builds it when Python and RDFLib are found and otherwise leaves it
+out with a CMake warning; `ON` makes them required (CI uses it, so packages
+always have the GUI); `OFF` leaves the GUI out. Without the GUI, DPF's
+manifest doesn't reference `modgui.ttl` and the MOD GUI tests aren't added.
 
 The `midiriff-modgui` target runs after the LV2 plugin and its DPF metadata
 generator. Normal builds and packaging include this target; it updates

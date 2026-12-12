@@ -34,7 +34,8 @@ sudo apt install cmake libgl-dev libx11-dev libxext-dev libxrandr-dev libxcursor
 ```
 
 The X11 and OpenGL ones are only for the plugin's UI, which mod-host never
-shows but the build still compiles.
+shows but the build still compiles. For the MOD GUI in mod-ui, also
+`python3-rdflib`; without it the plugin is built without the MOD GUI.
 
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DG2M_PLUGIN_FORMATS=lv2 \
