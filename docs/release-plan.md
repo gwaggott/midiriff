@@ -543,7 +543,8 @@ Each step is a commit on `player-release` with tests. CI runs from step 7.
      every MIDI event.
    - Checked on Xvfb with `xte`: the layout, a knob dragged, a stepper and
      a menu; held and released keys with a temporary demo patch (not
-     committed). Not checked in a DAW yet.
+     committed).
+   - Checked in a host by the user (2026-12-12): all working as expected.
 7. Resampler; CI for the three OSes; packaging; the README's host table.
    - The resampler: done 2026-11-08 ("Sample rates" above).
    - CI and packaging, written 2026-11-08, not yet run (nothing pushed).
