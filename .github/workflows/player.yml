@@ -41,6 +41,13 @@ jobs:
         with:
           submodules: recursive
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: MOD GUI build dependency
+        run: python -m pip install -r plugin/cmake/modgui-requirements.txt
+
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |

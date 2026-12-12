@@ -37,14 +37,19 @@ for the plan, the measurements and the reasons behind the design.
 
 Needs a C++17 compiler (GCC 11 or later), CMake 3.16+, OpenGL, and two git
 submodules: DPF in `external/dpf` and LVGL (the UI) in `external/lvgl`. The LV2 plugin's test needs the LV2 and lilv
-development packages; the standalone uses JACK when it's installed. On
-Ubuntu 24.04:
+development packages; the standalone uses JACK when it's installed. LV2
+builds also need Python 3.9+ and RDFLib to generate the MOD GUI dropdowns
+from the plugin's metadata. On Ubuntu 24.04:
 
 ```bash
 git submodule update --init --recursive
 sudo apt install build-essential cmake pkg-config lv2-dev liblilv-dev lilv-utils libjack-jackd2-dev \
   libgl1-mesa-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libdbus-1-dev
 sudo apt install jalv sordi   # optional: run the plugin outside a DAW, validate its TTL
+sudo apt install python3 python3-venv
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r plugin/cmake/modgui-requirements.txt
 ```
 
 ```bash
@@ -102,6 +107,24 @@ mod-host under JACK: [`docs/raspberry-pi.md`](docs/raspberry-pi.md), with
 version 6 (float16) model, as the bundled ones are (projected too): the
 default `v1-0-alpha2-lite` takes 25 % of the Pi 4's real-time budget,
 `v1-0-alpha2` 38 %.
+
+## MOD / MODEP
+
+The LV2 bundle also includes a browser-based MOD GUI for MOD/MODEP hosts,
+including piStomp. No separate plugin build or URI is required. It exposes
+the model, input and noise gate, MIDI and expression, sustain and audio
+output settings, along with an input meter, model status, six active-note
+readouts and a five-octave piano activity display. The input meter includes
+peak hold, a resettable maximum and the model's typical −17 to −1 dBFS
+range. Held notes are green; released notes fade from red over one second. The display reflects the
+host's monitored note snapshots rather than a complete MIDI event stream.
+
+![MidiRiff MOD GUI showing a held note and fading note activity](plugin/modgui/screenshot.png)
+
+Dropdown options are generated from the compiled LV2 metadata. The Model
+menu offers bundled models only; use the native UI or a compatible host
+file chooser for custom models. See [the MOD GUI documentation](plugin/modgui/README.md)
+for details.
 
 ## Models
 
