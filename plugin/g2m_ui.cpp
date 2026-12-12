@@ -1,6 +1,7 @@
 // The plugin's UI, drawn with LVGL (plugin/ui/LVGL.hpp; docs/release-plan.md,
-// "UI"): presets, the model, and a card each for the input, the MIDI output
-// and the audio output, over a strip of the notes on.
+// "UI"), laid out as the MOD GUI (plugin/modgui/): presets, the model, cards
+// for the input and noise gate, MIDI, sustain and the audio output, and the
+// notes on, with a keyboard from C2 to C7.
 //
 // Every control is a host parameter (their definitions are shared with the
 // plugin in params.h), so the UI only reads and sets parameters, and the
@@ -21,12 +22,14 @@
 #include "presets.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 START_NAMESPACE_DISTRHO
@@ -39,8 +42,17 @@ constexpr char kBundledPrefix[] = "bundled:";
 
 constexpr float kMeterMinDb = -60.0f, kMeterMaxDb = 6.0f;  // the meter's scale
 constexpr float kTrainingLowDb = -17.0f, kTrainingHighDb = -1.0f;  // where the training audio mostly peaks
-constexpr int kStripLow = 40, kStripHigh = 88;  // the notes strip: E2 to E6
-constexpr int kLogSteps = 1000;  // a logarithmic slider's positions
+constexpr int kKeysLow = 36, kKeysHigh = 96;  // the keyboard: C2 to C7, as the MOD GUI's
+constexpr int kWhiteKey = 20;  // a white key's width: the 36 of them fill the notes card
+constexpr uint32_t kReleaseFadeMs = 1000;  // a released key fades from red
+constexpr int kLogSteps = 1000;  // a logarithmic control's positions
+
+// The MOD GUI's colours
+constexpr uint32_t kScreenColor = 0x101c28, kPanelColor = 0x192d3c, kBorderColor = 0x34566b,
+                   kWellColor = 0x0b1520, kTitleColor = 0x70c9dc, kDimColor = 0x91aebd, kTealColor = 0x43c69a,
+                   kHeldColor = 0x35d786, kReleasedColor = 0xef5350, kWhiteKeyColor = 0xdce6eb,
+                   kBlackKeyColor = 0x202d39, kErrorColor = 0xffad9d, kNoteOnColor = 0x173f49,
+                   kNoteOnBorder = 0x408c99, kNoteOnText = 0x90e5ee, kNoteOffText = 0x526979;
 
 bool is_black_key(int pitch) {
     int k = pitch % 12;
@@ -51,6 +63,17 @@ bool is_black_key(int pitch) {
 int meter_pct(float db) {
     float x = (std::clamp(db, kMeterMinDb, kMeterMaxDb) - kMeterMinDb) / (kMeterMaxDb - kMeterMinDb);
     return static_cast<int>(std::lround(x * 100));
+}
+
+lv_color_t key_color(int pitch) { return lv_color_hex(is_black_key(pitch) ? kBlackKeyColor : kWhiteKeyColor); }
+
+// A released key's fade, `v` from 0 (red) to 255 (its own colour); the
+// key's pitch is its user data
+void fade_key(void* obj, int32_t v) {
+    auto* key = static_cast<lv_obj_t*>(obj);
+    int pitch = static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(key)));
+    lv_obj_set_style_bg_color(key, lv_color_mix(key_color(pitch), lv_color_hex(kReleasedColor), static_cast<uint8_t>(v)),
+                              0);
 }
 
 }  // namespace
@@ -107,9 +130,9 @@ protected:
 private:
     // A control for parameter `index`, found again by its LVGL objects' user data
     struct Control {
-        enum Kind { slider, log_slider, dropdown, stepper, toggle } kind;
+        enum Kind { arc, log_arc, dropdown, stepper, toggle } kind;
         std::uint32_t index;
-        float steps = 1;  // a linear slider's positions per unit
+        float steps = 1;  // a linear arc's positions per unit
         lv_obj_t* obj = nullptr;
         lv_obj_t* value = nullptr;  // the value's label, if any
         lv_obj_t* row = nullptr;  // greyed out when the control is unused
@@ -129,22 +152,26 @@ private:
 
     void build() {
         lv_display_t* display = lv_display_get_default();
-        lv_display_set_theme(display, lv_theme_default_init(display, lv_palette_main(LV_PALETTE_BLUE),
+        lv_display_set_theme(display, lv_theme_default_init(display, lv_color_hex(0x2a8a99),
                                                             lv_palette_main(LV_PALETTE_ORANGE), true,
                                                             LV_FONT_DEFAULT));
         lv_obj_t* screen = lv_screen_active();
         lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
-        column(screen, 12, 8);
+        lv_obj_set_style_bg_color(screen, lv_color_hex(kScreenColor), 0);
+        column(screen, 10, 8);
 
-        // presets
+        // the title and presets
         lv_obj_t* top = row(screen);
-        lv_obj_t* title = lv_label_create(top);
-        lv_label_set_text(title, "MidiRiff");
+        lv_obj_t* titles = box(top);
+        column(titles, 0, 0);
+        lv_obj_set_flex_grow(titles, 1);
+        lv_obj_t* title = caption(titles, "MidiRiff");
         lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
-        lv_obj_set_flex_grow(title, 1);
-        caption(top, "Preset");
+        small(caption(titles, "POLYPHONIC GUITAR TO MIDI"), kDimColor);
+        small(caption(top, "Preset"), kDimColor);
         presets_ = lv_dropdown_create(top);
         lv_obj_set_width(presets_, 220);
+        style_dropdown(presets_);
         lv_obj_add_event_cb(presets_, on_presets, LV_EVENT_ALL, this);
         lv_obj_add_event_cb(lv_dropdown_get_list(presets_), on_preset_list, LV_EVENT_RELEASED, this);
         save_ = button(top, "Save", on_save);
@@ -152,66 +179,83 @@ private:
         delete_ = button(top, "Delete", on_delete);
 
         // the model
-        lv_obj_t* model = row(screen);
-        caption(model, "Model");
-        models_ = lv_dropdown_create(model);
-        lv_obj_set_width(models_, 220);
+        lv_obj_t* model = card(screen, "Model");
+        lv_obj_t* model_row = row(model);
+        models_ = lv_dropdown_create(model_row);
+        lv_obj_set_width(models_, 240);
+        style_dropdown(models_);
         std::string options;
         for (int i = 0; i < kBundledModelCount; ++i) options += std::string(i ? "\n" : "") + kBundledModels[i];
         lv_dropdown_set_options(models_, options.c_str());
         lv_obj_add_event_cb(models_, on_model_choice, LV_EVENT_VALUE_CHANGED, this);
         if (kBundledModelCount == 0) lv_obj_add_state(models_, LV_STATE_DISABLED);
-        button(model, "Load file...", on_load_file);
-        model_info_ = lv_label_create(model);
-        lv_obj_set_flex_grow(model_info_, 1);
-        lv_label_set_long_mode(model_info_, LV_LABEL_LONG_MODE_DOTS);
-        lv_obj_set_style_text_color(model_info_, lv_palette_main(LV_PALETTE_GREY), 0);
+        button(model_row, "Load file...", on_load_file);
+        lv_obj_t* status = box(model_row);
+        column(status, 0, 0);
+        lv_obj_set_flex_grow(status, 1);
+        lv_obj_set_style_pad_left(status, 8, 0);
+        model_info_ = small(caption(status, ""), kTealColor);
+        model_format_ = small(caption(status, ""), kDimColor);
+        model_error_ = small(caption(status, ""), kErrorColor);
+        for (lv_obj_t* label : {model_info_, model_format_, model_error_}) {
+            lv_obj_set_width(label, lv_pct(100));
+            lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
+        }
 
-        // the cards
-        lv_obj_t* cards = row(screen);
-        lv_obj_set_style_flex_cross_place(cards, LV_FLEX_ALIGN_START, 0);
-        lv_obj_set_style_flex_track_place(cards, LV_FLEX_ALIGN_START, 0);
-        lv_obj_t* input = card(cards, "Input", 220);
+        // the cards, two to a row
+        lv_obj_t* grid = row(screen);
+        lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_row(grid, 8, 0);
+        const int half = (DISTRHO_UI_DEFAULT_WIDTH - 2 * 10 - 8) / 2;
+
+        lv_obj_t* input = card(grid, "Input & noise gate", half);
+        lv_obj_t* knobs = row(input);
+        lv_obj_set_flex_align(knobs, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        arc(knobs, kInputGain, "Gain", 10);
+        arc(knobs, kOnsetThreshold, "Onset", 100);
+        arc(knobs, kGateThreshold, "Gate", 1);
+        arc(knobs, kGateRelease, "Release", 0, true);
         build_meter(input);
-        slider(input, kGateThreshold, 1);
-        slider(input, kGateRelease, 0, true);
-        slider(input, kInputGain, 10);
-        slider(input, kOnsetThreshold, 100);
 
-        lv_obj_t* midi = card(cards, "MIDI", 256);
-        dropdown(midi, kOutputMode);
-        stepper(midi, kMidiChannel);
-        stepper(midi, kBendRange);
-        dropdown(midi, kBendMode);
+        lv_obj_t* midi = card(grid, "MIDI & expression", half);
+        lv_obj_t* midi_fields = row(midi);
+        lv_obj_set_flex_flow(midi_fields, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_style_pad_row(midi_fields, 8, 0);
+        dropdown(midi_fields, kOutputMode, "Output mode");
+        stepper(midi_fields, kMidiChannel, "Channel");
+        dropdown(midi_fields, kBendMode, "Bend mode");
+        stepper(midi_fields, kBendRange, "Range (semitones)");
+        for (auto& c : controls_)
+            if (lv_obj_get_parent(c->row) == midi_fields) lv_obj_set_width(c->row, lv_pct(48));
 
-        lv_obj_t* right = lv_obj_create(cards);
-        lv_obj_remove_style_all(right);
-        lv_obj_set_flex_grow(right, 1);
-        lv_obj_set_height(right, LV_SIZE_CONTENT);
-        column(right, 0, 10);
-        lv_obj_t* sustain = card(right, "Sustain");
-        dropdown(sustain, kSustainMode);
-        stepper(sustain, kSustainCc);
-        lv_obj_t* pedal = row(sustain);
-        caption(pedal, "Pedal");
-        lv_obj_set_flex_grow(lv_obj_get_child(pedal, 0), 1);
-        pedal_ = lv_led_create(pedal);
-        lv_obj_set_size(pedal_, 14, 14);
-        lv_led_set_color(pedal_, lv_palette_main(LV_PALETTE_ORANGE));
-        lv_obj_t* output = card(right, "Audio output");
-        slider(output, kOutputLevel, 10);
-        toggle(output, kOutputMute);
+        lv_obj_t* sustain = card(grid, "Sustain", half);
+        lv_obj_t* sustain_fields = row(sustain);
+        lv_obj_set_flex_align(sustain_fields, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_flex_grow(dropdown(sustain_fields, kSustainMode, "Mode").row, 1);
+        stepper(sustain_fields, kSustainCc, "CC");
+        toggle(sustain_fields, kSustain, "Pedal");
+        pedal_ = small(caption(sustain, ""), kDimColor);
 
-        build_strip(screen);
+        lv_obj_t* output = card(grid, "Audio output", half);
+        lv_obj_t* output_fields = row(output);
+        lv_obj_set_style_pad_column(output_fields, 24, 0);
+        arc(output_fields, kOutputLevel, "Level", 10);
+        toggle(output_fields, kOutputMute, "Mute");
 
-        lv_obj_t* bottom = row(screen);
-        model_error_ = lv_label_create(bottom);
-        lv_obj_set_style_text_color(model_error_, lv_palette_main(LV_PALETTE_RED), 0);
-        lv_label_set_text(model_error_, "");
-        message_ = lv_label_create(bottom);
-        lv_obj_set_flex_grow(message_, 1);
+        build_notes(screen);
+
+        message_ = small(caption(screen, ""), kDimColor);
+        lv_obj_set_width(message_, lv_pct(100));
         lv_label_set_long_mode(message_, LV_LABEL_LONG_MODE_DOTS);
-        lv_label_set_text(message_, "");
+
+        // each row's cards the same height
+        lv_obj_update_layout(screen);
+        for (auto [a, b] : {std::pair{input, midi}, std::pair{sustain, output}}) {
+            int32_t h = std::max(lv_obj_get_height(a), lv_obj_get_height(b));
+            lv_obj_set_height(a, h);
+            lv_obj_set_height(b, h);
+        }
     }
 
     static void column(lv_obj_t* obj, int pad, int gap) {
@@ -220,10 +264,18 @@ private:
         lv_obj_set_style_pad_row(obj, gap, 0);
     }
 
+    // An invisible container, sized to its content
+    static lv_obj_t* box(lv_obj_t* parent) {
+        lv_obj_t* b = lv_obj_create(parent);
+        lv_obj_remove_style_all(b);
+        lv_obj_set_size(b, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_remove_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+        return b;
+    }
+
     static lv_obj_t* row(lv_obj_t* parent) {
-        lv_obj_t* r = lv_obj_create(parent);
-        lv_obj_remove_style_all(r);
-        lv_obj_set_size(r, lv_pct(100), LV_SIZE_CONTENT);
+        lv_obj_t* r = box(parent);
+        lv_obj_set_width(r, lv_pct(100));
         lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_column(r, 8, 0);
@@ -236,88 +288,118 @@ private:
         return label;
     }
 
-    static lv_obj_t* card(lv_obj_t* parent, const char* title, int width = 0) {
+    // A label in the small font, in `color`
+    static lv_obj_t* small(lv_obj_t* label, uint32_t color) {
+        lv_obj_set_style_text_font(label, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
+        return label;
+    }
+
+    // A panel with its title in capitals, as the MOD GUI's
+    static lv_obj_t* card(lv_obj_t* parent, const char* title, int width = 0, lv_obj_t** note = nullptr) {
         lv_obj_t* c = lv_obj_create(parent);
         lv_obj_set_width(c, width ? width : lv_pct(100));
         lv_obj_set_height(c, LV_SIZE_CONTENT);
         lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
-        column(c, 10, 6);
-        lv_obj_t* label = caption(c, title);
-        lv_obj_set_style_text_color(label, lv_palette_main(LV_PALETTE_BLUE), 0);
+        lv_obj_set_style_bg_color(c, lv_color_hex(kPanelColor), 0);
+        lv_obj_set_style_border_color(c, lv_color_hex(kBorderColor), 0);
+        lv_obj_set_style_border_width(c, 1, 0);
+        lv_obj_set_style_radius(c, 6, 0);
+        lv_obj_set_style_shadow_width(c, 0, 0);
+        column(c, 8, 6);
+        lv_obj_set_style_pad_hor(c, 10, 0);
+        lv_obj_t* head = row(c);
+        std::string text = title;
+        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char ch) { return std::toupper(ch); });
+        lv_obj_t* label = small(caption(head, text.c_str()), kTitleColor);
+        lv_obj_set_style_text_letter_space(label, 1, 0);
+        lv_obj_set_flex_grow(label, 1);
+        if (note) *note = small(caption(head, ""), kDimColor);
         return c;
+    }
+
+    static void style_dropdown(lv_obj_t* d) {
+        lv_obj_set_style_pad_ver(d, 6, 0);
+        lv_obj_set_style_bg_color(d, lv_color_hex(kWellColor), 0);
+        lv_obj_set_style_border_color(d, lv_color_hex(kBorderColor), 0);
     }
 
     lv_obj_t* button(lv_obj_t* parent, const char* text, lv_event_cb_t cb) {
         lv_obj_t* b = lv_button_create(parent);
         lv_obj_set_style_pad_hor(b, 10, 0);
-        lv_obj_set_style_pad_ver(b, 8, 0);
+        lv_obj_set_style_pad_ver(b, 7, 0);
+        lv_obj_set_style_shadow_width(b, 0, 0);
         caption(b, text);
         lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, this);
         return b;
     }
 
-    // The parameter's name on the left and its value on the right
-    Control& labelled(lv_obj_t* parent, std::uint32_t index, Control::Kind kind) {
+    // A control with its name above it, as the MOD GUI's fields
+    Control& field(lv_obj_t* parent, std::uint32_t index, Control::Kind kind, const char* name) {
         controls_.push_back(std::make_unique<Control>());
         Control& c = *controls_.back();
         c.kind = kind;
         c.index = index;
         c.ui = this;
-        c.row = row(parent);
-        lv_obj_t* name = caption(c.row, info_[index].name.buffer());
-        lv_obj_set_flex_grow(name, 1);
+        c.row = box(parent);
+        column(c.row, 0, 3);
+        small(caption(c.row, name), kDimColor);
         return c;
     }
 
-    void slider(lv_obj_t* parent, std::uint32_t index, float steps, bool log = false) {
-        lv_obj_t* box = lv_obj_create(parent);
-        lv_obj_remove_style_all(box);
-        lv_obj_set_size(box, lv_pct(100), LV_SIZE_CONTENT);
-        // The knob is larger than the bar: let it draw past the box
-        lv_obj_add_flag(box, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
-        lv_obj_add_event_cb(box, [](lv_event_t* e) {
-            auto* s = static_cast<int32_t*>(lv_event_get_param(e));
-            *s = LV_MAX(*s, 10);
-        }, LV_EVENT_REFR_EXT_DRAW_SIZE, nullptr);
-        column(box, 0, 6);
-        Control& c = labelled(box, index, log ? Control::log_slider : Control::slider);
-        c.value = caption(c.row, "");
-        c.row = box;
+    // A knob: the value in an arc, dragged around it; double-click for the default
+    void arc(lv_obj_t* parent, std::uint32_t index, const char* name, float steps, bool log = false) {
+        Control& c = field(parent, index, log ? Control::log_arc : Control::arc, name);
+        lv_obj_set_width(c.row, 84);
+        lv_obj_set_flex_align(c.row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         c.steps = steps;
-        c.obj = lv_slider_create(box);
-        lv_obj_set_width(c.obj, lv_pct(96));
-        lv_obj_set_height(c.obj, 6);
-        lv_obj_set_style_margin_hor(c.obj, 4, 0);
+        c.obj = lv_arc_create(c.row);
+        lv_obj_set_size(c.obj, 52, 52);
         const ParameterRanges& r = info_[index].ranges;
-        lv_slider_set_range(c.obj, 0, log ? kLogSteps : static_cast<int32_t>(std::lround((r.max - r.min) * steps)));
+        lv_arc_set_range(c.obj, 0, log ? kLogSteps : static_cast<int32_t>(std::lround((r.max - r.min) * steps)));
+        lv_obj_set_style_arc_width(c.obj, 5, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(c.obj, 5, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_color(c.obj, lv_color_hex(kWellColor), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(c.obj, lv_color_hex(kTealColor), LV_PART_INDICATOR);
+        lv_obj_set_style_pad_all(c.obj, 2, LV_PART_KNOB);
+        lv_obj_set_style_bg_color(c.obj, lv_color_hex(0xd8e7ef), LV_PART_KNOB);
+        lv_obj_set_style_shadow_width(c.obj, 0, LV_PART_KNOB);
+        lv_obj_add_flag(c.obj, LV_OBJ_FLAG_ADV_HITTEST);  // the ring only
         lv_obj_set_user_data(c.obj, &c);
-        lv_obj_add_event_cb(c.obj, on_slider, LV_EVENT_ALL, &c);
+        lv_obj_add_event_cb(c.obj, on_arc, LV_EVENT_ALL, &c);
+        c.value = small(caption(c.row, ""), kTitleColor);
     }
 
-    void dropdown(lv_obj_t* parent, std::uint32_t index) {
-        Control& c = labelled(parent, index, Control::dropdown);
-        c.value = nullptr;
+    Control& dropdown(lv_obj_t* parent, std::uint32_t index, const char* name) {
+        Control& c = field(parent, index, Control::dropdown, name);
         c.obj = lv_dropdown_create(c.row);
-        lv_obj_set_width(c.obj, 108);
+        lv_obj_set_width(c.obj, lv_pct(100));
+        lv_obj_set_width(c.row, 150);
+        style_dropdown(c.obj);
         std::string options;
         const ParameterEnumerationValues& e = info_[index].enumValues;
         for (int k = 0; k < e.count; ++k) options += std::string(k ? "\n" : "") + e.values[k].label.buffer();
         lv_dropdown_set_options(c.obj, options.c_str());
         lv_obj_add_event_cb(c.obj, on_dropdown, LV_EVENT_VALUE_CHANGED, &c);
+        return c;
     }
 
-    void stepper(lv_obj_t* parent, std::uint32_t index) {
-        Control& c = labelled(parent, index, Control::stepper);
-        lv_obj_t* minus = lv_button_create(c.row);
+    void stepper(lv_obj_t* parent, std::uint32_t index, const char* name) {
+        Control& c = field(parent, index, Control::stepper, name);
+        lv_obj_t* steps = row(c.row);
+        lv_obj_set_width(steps, LV_SIZE_CONTENT);
+        lv_obj_set_style_pad_column(steps, 4, 0);
+        lv_obj_t* minus = lv_button_create(steps);
         caption(minus, "-");
-        c.value = caption(c.row, "");
-        lv_obj_set_width(c.value, 44);
+        c.value = caption(steps, "");
+        lv_obj_set_width(c.value, 36);
         lv_obj_set_style_text_align(c.value, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_t* plus = lv_button_create(c.row);
+        lv_obj_t* plus = lv_button_create(steps);
         caption(plus, "+");
         for (lv_obj_t* b : {minus, plus}) {
-            lv_obj_set_size(b, 26, 26);
+            lv_obj_set_size(b, 30, 30);
             lv_obj_set_style_pad_all(b, 0, 0);
+            lv_obj_set_style_shadow_width(b, 0, 0);
             lv_obj_center(lv_obj_get_child(b, 0));
             lv_obj_set_user_data(b, reinterpret_cast<void*>(static_cast<intptr_t>(b == plus ? 1 : -1)));
             lv_obj_add_event_cb(b, on_step, LV_EVENT_CLICKED, &c);
@@ -326,61 +408,128 @@ private:
         c.obj = minus;
     }
 
-    void toggle(lv_obj_t* parent, std::uint32_t index) {
-        Control& c = labelled(parent, index, Control::toggle);
+    void toggle(lv_obj_t* parent, std::uint32_t index, const char* name) {
+        Control& c = field(parent, index, Control::toggle, name);
         c.obj = lv_switch_create(c.row);
-        lv_obj_set_size(c.obj, 40, 20);
+        lv_obj_set_size(c.obj, 48, 24);
+        lv_obj_set_style_margin_top(c.obj, 3, 0);
         lv_obj_add_event_cb(c.obj, on_toggle, LV_EVENT_VALUE_CHANGED, &c);
     }
 
-    // The input meter: the level the model hears, the training range under
-    // it and the gate threshold (at the model's level: plus the Input Gain)
+    // The input meter: the level the model hears, the training range in it
+    // and marked under it, and the gate threshold (at the model's level:
+    // plus the Input Gain)
     void build_meter(lv_obj_t* parent) {
-        lv_obj_t* labels = row(parent);
-        lv_obj_set_flex_grow(caption(labels, "Level"), 1);
-        level_text_ = caption(labels, "");
-        meter_ = lv_obj_create(parent);
-        lv_obj_remove_style_all(meter_);
-        lv_obj_set_size(meter_, lv_pct(100), 18);
+        lv_obj_t* line = row(parent);
+        lv_obj_set_flex_align(line, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_t* area = box(line);
+        lv_obj_set_flex_grow(area, 1);
+        column(area, 0, 2);
+        meter_ = box(area);
+        lv_obj_set_size(meter_, lv_pct(100), 12);
         lv_obj_remove_flag(meter_, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t* band = lv_obj_create(meter_);
-        lv_obj_remove_style_all(band);
-        lv_obj_set_style_bg_color(band, lv_palette_main(LV_PALETTE_GREEN), 0);
-        lv_obj_set_style_bg_opa(band, LV_OPA_40, 0);
-        lv_obj_set_pos(band, lv_pct(meter_pct(kTrainingLowDb)), 12);
-        lv_obj_set_size(band, lv_pct(meter_pct(kTrainingHighDb) - meter_pct(kTrainingLowDb)), 6);
         level_ = lv_bar_create(meter_);
-        lv_obj_set_size(level_, lv_pct(100), 10);
+        lv_obj_set_size(level_, lv_pct(100), 12);
         lv_bar_set_range(level_, static_cast<int32_t>(kMeterMinDb), static_cast<int32_t>(kMeterMaxDb));
-        gate_mark_ = lv_obj_create(meter_);
-        lv_obj_remove_style_all(gate_mark_);
+        lv_obj_set_style_radius(level_, 3, LV_PART_MAIN);
+        lv_obj_set_style_radius(level_, 3, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(level_, lv_color_hex(kWellColor), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(level_, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(level_, lv_color_hex(kTealColor), LV_PART_INDICATOR);
+        lv_obj_t* band = box(meter_);
+        lv_obj_set_style_bg_color(band, lv_color_hex(0xd8e7ef), 0);
+        lv_obj_set_style_bg_opa(band, LV_OPA_20, 0);
+        lv_obj_set_style_border_side(band, static_cast<lv_border_side_t>(LV_BORDER_SIDE_LEFT | LV_BORDER_SIDE_RIGHT), 0);
+        lv_obj_set_style_border_width(band, 1, 0);
+        lv_obj_set_style_border_color(band, lv_color_hex(0xd8e7ef), 0);
+        lv_obj_set_pos(band, lv_pct(meter_pct(kTrainingLowDb)), 0);
+        lv_obj_set_size(band, lv_pct(meter_pct(kTrainingHighDb) - meter_pct(kTrainingLowDb)), 12);
+        gate_mark_ = box(meter_);
         lv_obj_set_style_bg_color(gate_mark_, lv_palette_main(LV_PALETTE_ORANGE), 0);
         lv_obj_set_style_bg_opa(gate_mark_, LV_OPA_COVER, 0);
-        lv_obj_set_size(gate_mark_, 2, 18);
-        lv_obj_t* legend = caption(parent, "Green: training. Orange: gate.");
-        lv_obj_set_width(legend, lv_pct(100));
-        lv_label_set_long_mode(legend, LV_LABEL_LONG_MODE_WRAP);
-        lv_obj_set_style_text_font(legend, &lv_font_montserrat_12, 0);
-        lv_obj_set_style_text_color(legend, lv_palette_main(LV_PALETTE_GREY), 0);
+        lv_obj_set_size(gate_mark_, 2, 12);
+        lv_obj_t* scale = box(area);
+        lv_obj_set_size(scale, lv_pct(100), 14);
+        for (float db : {kTrainingLowDb, kTrainingHighDb}) {
+            char text[8];
+            std::snprintf(text, sizeof text, "%.0f", db);
+            lv_obj_t* mark = small(caption(scale, text), kDimColor);
+            lv_obj_set_x(mark, lv_pct(meter_pct(db)));
+            lv_obj_set_style_translate_x(mark, lv_pct(-50), 0);
+        }
+        level_text_ = small(caption(line, ""), kDimColor);
+        lv_obj_set_width(level_text_, 62);
+        lv_obj_set_style_text_align(level_text_, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_t* legend = small(caption(parent, "Band: training range. Orange: gate."), kDimColor);
+        lv_obj_set_style_text_opa(legend, LV_OPA_70, 0);
     }
 
-    // The notes on: a key for each note from E2 to E6, and their names
-    void build_strip(lv_obj_t* parent) {
-        lv_obj_t* labels = row(parent);
-        lv_obj_set_flex_grow(caption(labels, "Notes on"), 1);
-        notes_text_ = caption(labels, "");
-        lv_obj_t* strip = row(parent);
-        lv_obj_set_style_pad_column(strip, 2, 0);
-        for (int pitch = kStripLow; pitch <= kStripHigh; ++pitch) {
-            lv_obj_t* key = lv_obj_create(strip);
-            lv_obj_remove_style_all(key);
-            lv_obj_set_height(key, is_black_key(pitch) ? 16 : 24);
-            lv_obj_set_flex_grow(key, 1);
-            lv_obj_set_style_bg_opa(key, LV_OPA_COVER, 0);
-            lv_obj_set_style_radius(key, 2, 0);
-            keys_.push_back(key);
+    // The notes on: one box per note slot (the lowest six), and a keyboard
+    // from C2 to C7, green while a note is on, fading from red once it ends
+    void build_notes(lv_obj_t* parent) {
+        lv_obj_t* notes = card(parent, "Active notes", 0, &notes_text_);
+        lv_obj_t* slots = row(notes);
+        lv_obj_set_flex_align(slots, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        const int keys_width = kWhiteKey * 36;
+        for (int slot = 0; slot < kNoteSlots; ++slot) {
+            lv_obj_t* s = lv_label_create(slots);
+            lv_obj_set_size(s, (keys_width - 5 * 8) / kNoteSlots, LV_SIZE_CONTENT);
+            lv_obj_set_style_pad_ver(s, 6, 0);
+            lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_set_style_text_font(s, &lv_font_montserrat_16, 0);
+            lv_obj_set_style_radius(s, 4, 0);
+            lv_obj_set_style_border_width(s, 1, 0);
+            lv_obj_set_style_bg_opa(s, LV_OPA_COVER, 0);
+            slots_.push_back(s);
         }
-        lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_t* head = row(notes);
+        lv_obj_set_style_pad_top(head, 4, 0);
+        lv_obj_t* label = small(caption(head, "NOTE ACTIVITY"), kTitleColor);
+        lv_obj_set_style_text_letter_space(label, 1, 0);
+        lv_obj_set_flex_grow(label, 1);
+        for (auto [color, text] : {std::pair{kHeldColor, "Held"}, std::pair{kReleasedColor, "Released"}}) {
+            lv_obj_t* swatch = box(head);
+            lv_obj_set_size(swatch, 8, 8);
+            lv_obj_set_style_radius(swatch, 2, 0);
+            lv_obj_set_style_bg_color(swatch, lv_color_hex(color), 0);
+            lv_obj_set_style_bg_opa(swatch, LV_OPA_COVER, 0);
+            small(caption(head, text), kDimColor);
+        }
+        lv_obj_t* keyboard = box(notes);
+        lv_obj_set_size(keyboard, keys_width, 56);
+        lv_obj_t* octaves = box(notes);
+        lv_obj_set_size(octaves, keys_width, 14);
+        keys_.assign(kKeysHigh - kKeysLow + 1, nullptr);
+        int white = 0;
+        for (int black = 0; black < 2; ++black)  // the black keys over the white ones
+            for (int pitch = kKeysLow; pitch <= kKeysHigh; ++pitch) {
+                if (is_black_key(pitch) != (black == 1)) continue;
+                lv_obj_t* key = box(keyboard);
+                lv_obj_set_style_bg_opa(key, LV_OPA_COVER, 0);
+                lv_obj_set_style_bg_color(key, key_color(pitch), 0);
+                lv_obj_set_style_border_width(key, 1, 0);
+                lv_obj_set_style_border_color(key, lv_color_hex(kPanelColor), 0);
+                lv_obj_set_style_radius(key, 2, 0);
+                lv_obj_set_user_data(key, reinterpret_cast<void*>(static_cast<intptr_t>(pitch)));
+                if (black) {
+                    int left = 0;  // the white keys below it
+                    for (int p = kKeysLow; p < pitch; ++p) left += !is_black_key(p);
+                    lv_obj_set_pos(key, left * kWhiteKey - 6, 0);
+                    lv_obj_set_size(key, 12, 34);
+                } else {
+                    lv_obj_set_pos(key, white * kWhiteKey, 0);
+                    lv_obj_set_size(key, kWhiteKey, 56);
+                    if (pitch % 12 == 0) {
+                        char name[g2m::kNoteNameSize];
+                        g2m::note_name(pitch, name);
+                        lv_obj_t* octave = small(caption(octaves, name), kDimColor);
+                        lv_obj_set_x(octave, white * kWhiteKey + kWhiteKey / 2);
+                        lv_obj_set_style_translate_x(octave, lv_pct(-50), 0);
+                    }
+                    ++white;
+                }
+                keys_[pitch - kKeysLow] = key;
+            }
     }
 
     // ---- showing values
@@ -397,10 +546,12 @@ private:
             case kOutputMode:
                 show_used();
                 break;
-            case kSustainState:
-                if (values_[kSustainState] >= 0.5f) lv_led_on(pedal_);
-                else lv_led_off(pedal_);
+            case kSustainState: {
+                bool down = values_[kSustainState] >= 0.5f;
+                lv_label_set_text(pedal_, down ? "Pedal down" : "Pedal released");
+                lv_obj_set_style_text_color(pedal_, lv_color_hex(down ? kHeldColor : kDimColor), 0);
                 break;
+            }
             case kModelLoaded:
             case kModelFormat:
             case kModelError:
@@ -415,12 +566,11 @@ private:
         float v = values_[c.index];
         const ParameterRanges& r = info_[c.index].ranges;
         switch (c.kind) {
-            case Control::slider:
-                lv_slider_set_value(c.obj, static_cast<int32_t>(std::lround((v - r.min) * c.steps)), LV_ANIM_OFF);
+            case Control::arc:
+                lv_arc_set_value(c.obj, static_cast<int32_t>(std::lround((v - r.min) * c.steps)));
                 break;
-            case Control::log_slider:
-                lv_slider_set_value(c.obj, static_cast<int32_t>(std::lround(std::log(v / r.min) / std::log(r.max / r.min) * kLogSteps)),
-                                    LV_ANIM_OFF);
+            case Control::log_arc:
+                lv_arc_set_value(c.obj, static_cast<int32_t>(std::lround(std::log(v / r.min) / std::log(r.max / r.min) * kLogSteps)));
                 break;
             case Control::dropdown:
                 lv_dropdown_set_selected(c.obj, static_cast<uint32_t>(std::max(0L, std::lround(v - r.min))));
@@ -453,7 +603,7 @@ private:
         float db = values_[kInputLevel];
         lv_bar_set_value(level_, static_cast<int32_t>(std::lround(std::max(db, kMeterMinDb))), LV_ANIM_OFF);
         char buf[32];
-        if (db < kMeterMinDb) std::snprintf(buf, sizeof buf, "below %.0f dB", kMeterMinDb);
+        if (db < kMeterMinDb) std::snprintf(buf, sizeof buf, "< %.0f dB", kMeterMinDb);
         else std::snprintf(buf, sizeof buf, "%.1f dB", db);
         lv_label_set_text(level_text_, buf);
         float gate = values_[kGateThreshold] + values_[kInputGain];
@@ -469,11 +619,10 @@ private:
         for (auto& c : controls_) {
             if (c->index != kMidiChannel) continue;
             bool unused = mpe;
-            if (unused) lv_obj_add_state(c->row, LV_STATE_DISABLED);
-            else lv_obj_remove_state(c->row, LV_STATE_DISABLED);
             lv_obj_set_style_opa(c->row, unused ? LV_OPA_50 : LV_OPA_COVER, 0);
-            for (uint32_t k = 0; k < lv_obj_get_child_count(c->row); ++k) {
-                lv_obj_t* child = lv_obj_get_child(c->row, k);
+            lv_obj_t* steps = lv_obj_get_child(c->row, 1);
+            for (uint32_t k = 0; k < lv_obj_get_child_count(steps); ++k) {
+                lv_obj_t* child = lv_obj_get_child(steps, k);
                 if (unused) lv_obj_add_state(child, LV_STATE_DISABLED);
                 else lv_obj_remove_state(child, LV_STATE_DISABLED);
             }
@@ -482,22 +631,43 @@ private:
 
     void show_notes() {
         bool on[128] = {};
-        std::string names;
+        int shown = 0;
         for (int slot = 0; slot < kNoteSlots; ++slot) {
             int pitch = static_cast<int>(std::lround(values_[kNote1 + slot]));
-            if (pitch < 0 || pitch > 127) continue;
-            on[pitch] = true;
-            char name[g2m::kNoteNameSize];
-            g2m::note_name(pitch, name);
-            names += (names.empty() ? "" : " ") + std::string(name);
+            bool valid = pitch >= 0 && pitch <= 127;
+            char name[g2m::kNoteNameSize] = "-";
+            if (valid) {
+                on[pitch] = true;
+                g2m::note_name(pitch, name);
+                ++shown;
+            }
+            lv_obj_t* s = slots_[static_cast<std::size_t>(slot)];
+            lv_label_set_text(s, name);
+            lv_obj_set_style_bg_color(s, lv_color_hex(valid ? kNoteOnColor : kWellColor), 0);
+            lv_obj_set_style_border_color(s, lv_color_hex(valid ? kNoteOnBorder : kBorderColor), 0);
+            lv_obj_set_style_text_color(s, lv_color_hex(valid ? kNoteOnText : kNoteOffText), 0);
         }
-        int count = static_cast<int>(std::lround(values_[kNoteCount]));
-        if (count > kNoteSlots) names += " and " + std::to_string(count - kNoteSlots) + " more";
-        lv_label_set_text(notes_text_, names.empty() ? "none" : names.c_str());
-        for (int pitch = kStripLow; pitch <= kStripHigh; ++pitch) {
-            lv_obj_t* key = keys_[pitch - kStripLow];
-            lv_color_t off = is_black_key(pitch) ? lv_color_hex(0x30343a) : lv_color_hex(0x5a6068);
-            lv_obj_set_style_bg_color(key, on[pitch] ? lv_palette_main(LV_PALETTE_ORANGE) : off, 0);
+        int count = std::max(shown, static_cast<int>(std::lround(values_[kNoteCount])));
+        char text[32];
+        std::snprintf(text, sizeof text, count == 1 ? "1 note on" : "%d notes on", count);
+        lv_label_set_text(notes_text_, text);
+        for (int pitch = kKeysLow; pitch <= kKeysHigh; ++pitch) {
+            bool& held = held_[pitch];
+            if (on[pitch] == held) continue;
+            held = on[pitch];
+            lv_obj_t* key = keys_[static_cast<std::size_t>(pitch - kKeysLow)];
+            lv_anim_delete(key, fade_key);
+            if (held) {
+                lv_obj_set_style_bg_color(key, lv_color_hex(kHeldColor), 0);
+                continue;
+            }
+            lv_anim_t a;
+            lv_anim_init(&a);
+            lv_anim_set_var(&a, key);
+            lv_anim_set_exec_cb(&a, fade_key);
+            lv_anim_set_values(&a, 0, 255);
+            lv_anim_set_duration(&a, kReleaseFadeMs);
+            lv_anim_start(&a);
         }
     }
 
@@ -512,12 +682,14 @@ private:
             if (model_name_.empty()) model_name_ = "Model file";
             lv_dropdown_set_text(models_, model_name_.c_str());  // kept: LVGL holds the pointer
         }
-        char info[64] = "";
+        lv_label_set_text(model_info_, loaded >= 0 ? ("Loaded: " + model_name_).c_str() : "No model loaded");
+        lv_obj_set_style_text_color(model_info_, lv_color_hex(loaded >= 0 ? kTealColor : kDimColor), 0);
+        char info[32] = "";
         int format = static_cast<int>(std::lround(values_[kModelFormat]));
-        if (loaded >= 0 && format > 0) std::snprintf(info, sizeof info, "format %d", format);
-        lv_label_set_text(model_info_, info);
+        if (loaded >= 0 && format > 0) std::snprintf(info, sizeof info, "Format %d", format);
+        lv_label_set_text(model_format_, info);
         int error = static_cast<int>(std::lround(values_[kModelError]));
-        lv_label_set_text(model_error_, error == kModelUnloadable ? "Couldn't load the model chosen; the one above plays on."
+        lv_label_set_text(model_error_, error == kModelUnloadable ? "Couldn't load the model chosen; this one plays on."
                                         : error == kModelWrongRate ? "The host isn't at 48 kHz: no MIDI."
                                                                    : "");
         if (error == kModelOk) lv_obj_add_flag(model_error_, LV_OBJ_FLAG_HIDDEN);
@@ -570,7 +742,7 @@ private:
         return {};
     }
 
-    static void on_slider(lv_event_t* e) {
+    static void on_arc(lv_event_t* e) {
         auto* c = static_cast<Control*>(lv_event_get_user_data(e));
         G2mUI* ui = c->ui;
         const ParameterRanges& r = ui->info_[c->index].ranges;
@@ -579,9 +751,9 @@ private:
                 ui->begin(c->index);
                 break;
             case LV_EVENT_VALUE_CHANGED: {
-                float pos = static_cast<float>(lv_slider_get_value(c->obj));
-                float v = c->kind == Control::log_slider ? r.min * std::pow(r.max / r.min, pos / kLogSteps)
-                                                         : r.min + pos / c->steps;
+                float pos = static_cast<float>(lv_arc_get_value(c->obj));
+                float v = c->kind == Control::log_arc ? r.min * std::pow(r.max / r.min, pos / kLogSteps)
+                                                      : r.min + pos / c->steps;
                 ui->set(c->index, v);
                 break;
             }
@@ -850,16 +1022,19 @@ private:
     lv_obj_t* save_ = nullptr;
     lv_obj_t* delete_ = nullptr;
     lv_obj_t* models_ = nullptr;
-    lv_obj_t* model_info_ = nullptr;
+    lv_obj_t* model_info_ = nullptr;  // the model playing
+    lv_obj_t* model_format_ = nullptr;
     lv_obj_t* model_error_ = nullptr;
     lv_obj_t* message_ = nullptr;
     lv_obj_t* meter_ = nullptr;
     lv_obj_t* level_ = nullptr;
     lv_obj_t* level_text_ = nullptr;
     lv_obj_t* gate_mark_ = nullptr;
-    lv_obj_t* pedal_ = nullptr;
-    lv_obj_t* notes_text_ = nullptr;
-    std::vector<lv_obj_t*> keys_;
+    lv_obj_t* pedal_ = nullptr;  // the pedal's state
+    lv_obj_t* notes_text_ = nullptr;  // how many notes are on
+    std::vector<lv_obj_t*> slots_;  // the notes on, lowest first
+    std::vector<lv_obj_t*> keys_;  // kKeysLow to kKeysHigh
+    bool held_[128] = {};  // the keys shown held
 
     DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(G2mUI)
 };
