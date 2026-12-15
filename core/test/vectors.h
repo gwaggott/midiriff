@@ -21,6 +21,7 @@ inline const char* const kMpe = "mpe";  // version 3 with the string and onset-t
 inline const char* const kBend = "bend";  // version 4: those and the pitch-offset head
 inline const char* const kProj = "proj";  // version 5: kMpe's model with its gated layers projected
 inline const char* const kHalf = "half";  // version 6: kBend's model projected, with float16 weights
+inline const char* const kStable = "stable";  // version 7: kHalf's structure with stable mode on (3 frames)
 
 // Raw little-endian float32 (a little-endian host is assumed in the tests).
 inline std::vector<float> read_f32(const std::string& path) {

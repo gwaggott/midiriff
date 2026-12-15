@@ -216,7 +216,8 @@ bool read_config(const json::Value& header, ModelConfig& c, std::string& error) 
 
 // Version 2 has every setting; version 1 has no late fallback (off);
 // version 3 adds the onset-type thresholds (0.5 before), version 4 the
-// bend settings (their defaults before).
+// bend settings (their defaults before), version 7 stable mode (off before)
+// and the training-only bend decoding, which this player refuses unless off.
 bool read_decoder(const json::Value& header, int version, DecoderSettings& d, std::string& error) {
     const json::Value* v = header.get("decoder");
     if (!v || !v->is_object()) {
@@ -241,6 +242,21 @@ bool read_decoder(const json::Value& header, int version, DecoderSettings& d, st
     if (version >= 4 && (!get_float(*v, "bend_dead_band", d.bend_dead_band, error) ||
                          !get_int(*v, "bend_range", 1, 96, d.bend_range, error)))
         return false;
+    if (version >= 7) {
+        int stable = 0;
+        if (!get_int(*v, "stable", 0, 1, stable, error) ||
+            !get_int(*v, "stable_frames", 1, kMaxFrames, d.stable_frames, error))
+            return false;
+        d.stable = stable == 1;
+        for (const char* name : {"bend_hysteresis", "bend_smoothing", "bend_continuation", "bend_hold"}) {
+            float value = 0;
+            if (!get_float(*v, name, value, error)) return false;
+            if (value != 0) {
+                error = std::string("header: decoder ") + name + " isn't supported by this player (it must be 0)";
+                return false;
+            }
+        }
+    }
     if (d.fallback_frames > 0 && d.fallback_threshold < d.frame_threshold) {
         error = "header: decoder fallback_threshold is below frame_threshold";
         return false;
@@ -401,11 +417,11 @@ LoadResult load_model(const std::uint8_t* data, std::size_t size) {
     std::size_t weight_bytes = size - 8 - header_size;
     const json::Value* floats = header.get("data_floats");
     const json::Value* crc = header.get("data_crc32");
-    // version 6: float16 weights, `weight_type` "float16"; absent before
+    // version 6 and later: float16 weights, `weight_type` "float16"; absent before
     bool float16 = version_number >= 6;
     const json::Value* weight_type = header.get("weight_type");
     if (float16 ? !weight_type || !weight_type->is_string() || weight_type->string != "float16" : weight_type != nullptr)
-        return failure(float16 ? "header: a version 6 model's weight_type must be \"float16\""
+        return failure(float16 ? "header: a version 6 or later model's weight_type must be \"float16\""
                                : "header: weight_type before format version 6");
     std::size_t value_bytes = float16 ? 2 : 4;
     if (!floats || !floats->is_number() || floats->number * value_bytes != static_cast<double>(weight_bytes))

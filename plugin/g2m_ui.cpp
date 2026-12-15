@@ -201,6 +201,13 @@ private:
             lv_obj_set_width(label, lv_pct(100));
             lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
         }
+        // Stable, how the model's notes are decoded: its name beside the switch, to keep the card's height
+        toggle(model_row, kStable, "Stable");
+        Control& stable = *controls_.back();
+        lv_obj_set_flex_flow(stable.row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(stable.row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(stable.row, 8, 0);
+        lv_obj_set_style_margin_top(stable.obj, 0, 0);
 
         // the cards, two to a row
         lv_obj_t* grid = row(screen);

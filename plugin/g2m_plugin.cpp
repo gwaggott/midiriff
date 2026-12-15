@@ -528,15 +528,18 @@ private:
 
     // Onset Threshold: 0 means the model's own (tuned) threshold. Bend
     // Range: the range the bends are scaled to, whatever the model's (format
-    // version 4), so they match the RPN 0 sent.
+    // version 4), so they match the RPN 0 sent. Stable: stable mode (format
+    // version 7) with the model's stable_frames (4 before version 7).
     void apply_settings(int bend_range) {
         float threshold = params_[kOnsetThreshold];
         float wanted = threshold > 0.005f ? threshold : transcriber_->model().decoder.onset_threshold;
+        bool stable = params_[kStable] >= 0.5f;
         const g2m::DecoderSettings& now = transcriber_->decoder_settings();
-        if (wanted == now.onset_threshold && bend_range == now.bend_range) return;
+        if (wanted == now.onset_threshold && bend_range == now.bend_range && stable == now.stable) return;
         g2m::DecoderSettings settings = now;
         settings.onset_threshold = wanted;
         settings.bend_range = bend_range;
+        settings.stable = stable;
         transcriber_->set_decoder_settings(settings);
     }
 

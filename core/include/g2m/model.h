@@ -14,7 +14,7 @@ namespace g2m {
 // versions 1-3 as version 4 with no curve heads (no pitch bend),
 // versions 1-4 as version 5 with no projected gated layers, and versions
 // 1-5 as version 6 with float32 weights (version 6 stores them as float16).
-constexpr int kFormatVersion = 6;
+constexpr int kFormatVersion = 7;
 constexpr int kMinFormatVersion = 1;
 
 // How a note started, from the onset-type head (format version 3): picked,
@@ -88,6 +88,13 @@ struct DecoderSettings {
     // RPN 0 (a player may override it, e.g. for a synth fixed at 48).
     float bend_dead_band = 0.25f;
     int bend_range = 12;
+    // Stable mode (format version 7; off before): every onset waits until
+    // its frame probability has been at or above frame_threshold for
+    // stable_frames frames in a row from the onset's own frame, for at most
+    // gate_frames + stable_frames - 1 frames, and the late fallback needs
+    // at least stable_frames high frames. The plugin's "Stable" control.
+    bool stable = false;
+    int stable_frames = 4;
 };
 
 struct Tensor {

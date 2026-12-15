@@ -130,8 +130,9 @@ for details.
 A model is a `.g2m` file exported by the training code, which isn't
 public yet. The player bundles two (`MODELS.md`): `v1-0-alpha2-lite`, the
 default, and `v1-0-alpha2`, chosen in its Model menu; **Load file...** in its window loads others. It reads format versions
-1 to 6: version 5 has projected gated layers, about a quarter fewer
-multiply-adds; version 6 stores the weights as float16, half the size.
+1 to 7: version 5 has projected gated layers, about a quarter fewer
+multiply-adds; version 6 stores the weights as float16, half the size;
+version 7 adds the decoder's stable mode (below).
 The format's specification is kept with the training code; until that is
 published, the loader (`core/src/model_file.cpp`) and the network and
 decoder in `core/src/` are its public description.
@@ -143,6 +144,17 @@ the first note after a silence, the note still starts once the model's
 5–30 ms late, rather than not at all. On the model's
 validation set it lifts recall for pitches not played in the previous
 3 s from 0.15 to 0.83. A version 1 file plays with the fallback off.
+
+The **Stable** control (off by default) is for fewer wrong notes as a
+note starts. At a pick the model is briefly unsure of the pitch: a note a
+semitone or two away, or the one played just before, can sound for
+20–30 ms before the right one. With Stable on, each note waits until the
+model has heard its pitch for a few blocks in a row (the model's
+`stable_frames`, 4 blocks, 5.3 ms, for models before format version 7).
+On the training code's validation set that removes about 12% of the
+notes played, mostly wrong ones, for about 3 ms more median latency,
+and 4 ms on real guitar recordings. `docs/stable-mode.md` has the
+measurements.
 
 Every model is for 48 kHz input; the player resamples other rates for
 it (below). The player refuses a file whose format
@@ -212,6 +224,7 @@ and automation work too.
 | Sustain CC | The controller on the plugin's MIDI input that works the pedal, on any channel, down at 64 and above: 64 (the default) is a sustain pedal, 66 sostenuto. |
 | Sustain | Holds the pedal down: for automation, or hosts that can't send MIDI to an audio effect. Either this or the CC puts the pedal down. |
 | Onset Threshold | How sure the model must be before a note starts. 0 ("Model default") uses the model's tuned value: 0.35 for `v1-0-alpha2-lite`, 0.45 for `v1-0-alpha2`. Lower for more notes, higher for fewer false ones. The late fallback, if the model has it, still starts notes the onset misses. |
+| Stable | Off (the default) or on: fewer wrong notes as a note starts (a neighbouring pitch, or the one played just before), for about 3–5 ms more latency. Each note waits until the model has heard its pitch for a few blocks in a row (see [Models](#models)). |
 
 | Output | |
 |---|---|

@@ -34,6 +34,13 @@ static std::vector<g2m::NoteEvent> expected_events(const std::string& name, int 
 }
 
 // Whole input in one call, then all notes off.
+static std::vector<g2m::NoteEvent> transcribe(g2m::Transcriber& t, const std::vector<float>& audio) {
+    Collect sink;
+    t.process(audio.data(), audio.size(), sink);
+    t.all_notes_off(sink);
+    return sink.events;
+}
+
 static std::vector<g2m::NoteEvent> transcribe(std::shared_ptr<const g2m::Model> model, const std::vector<float>& audio) {
     g2m::Transcriber t(model);
     Collect sink;
@@ -484,4 +491,34 @@ TEST(transcriber_with_projection_matches_reference) {
 // Format version 6: float16 weights, the reference's notes and bends
 TEST(transcriber_with_float16_weights_matches_reference) {
     transcriber_with_bends_matches_reference(vectors::kHalf);
+}
+
+// Format version 7: stable mode, the reference's notes and bends ...
+TEST(transcriber_with_stable_mode_matches_reference) {
+    transcriber_with_bends_matches_reference(vectors::kStable);
+}
+
+// ... and switched off, then on again, as the plugin's control does: many
+// more notes without it, and with it again the same notes as at the start
+TEST(stable_mode_switches) {
+    auto model = vectors::load(vectors::kStable);
+    if (!model) return;
+    CHECK(model->decoder.stable && model->decoder.stable_frames == 3);
+    std::vector<float> audio = vectors::input(vectors::kStable);
+    g2m::Transcriber t(model);
+    g2m::DecoderSettings off = t.decoder_settings();
+    off.stable = false;
+    t.set_decoder_settings(off);
+    std::vector<g2m::NoteEvent> unstable = transcribe(t, audio);
+    g2m::Transcriber again(model);
+    again.set_decoder_settings(off);
+    again.set_decoder_settings(model->decoder);
+    std::vector<g2m::NoteEvent> stable = transcribe(again, audio);
+    long ons_unstable = 0, ons_stable = 0;
+    for (const g2m::NoteEvent& e : unstable) ons_unstable += e.velocity > 0;
+    for (const g2m::NoteEvent& e : stable) ons_stable += e.velocity > 0;
+    CHECK_MSG(ons_unstable > 2 * ons_stable && ons_stable > 30, "%ld note-ons without, %ld with", ons_unstable,
+              ons_stable);
+    std::vector<g2m::NoteEvent> fresh = transcribe(model, audio);
+    CHECK_MSG(same(stable, fresh), "%zu events, a fresh transcriber %zu", stable.size(), fresh.size());
 }
