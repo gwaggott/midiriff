@@ -6,19 +6,32 @@ The Model menu lists them in this order; the first is the default.
 ## v1-0-alpha2-lite
 
 `models/v1-0-alpha2-lite.g2m`, the default since v1.0-alpha4: a smaller
-network taught by `v1-0-alpha2` (below), for less CPU. Format version 6
-(the same heads, projected, float16), 1.34 MB, 676 k multiply-adds per
+network taught by `v1-0-alpha2` (below), for less CPU. Format version 7
+since 2026-12-15 (6 before; the same heads, projected, float16), 1.34 MB, 676 k multiply-adds per
 block: 64 % of `v1-0-alpha2`'s. On a Raspberry Pi 4 it takes 25 % of the
 real-time budget (`v1-0-alpha2` 38 %). Trained 2026-12-02 (the run
 `distil-po-c96-g192`) on the same data as `v1-0-alpha2`, with that
 model's notes and bends as a second target (distillation), and a decoder
-tuned for it (legato threshold 0.8, as `v1-0-alpha2`).
+tuned for it (onset threshold 0.35, legato threshold 0.8 as
+`v1-0-alpha2`).
+
+Re-exported 2026-12-15 with the same weights and the decoder's frame
+threshold 0.5 (it was 0.3, tuned for the fastest note-ons, as
+`v1-0-alpha2`'s is): at 0.3 a pitch the model only guesses at a pick
+starts a note, and it played about twice `v1-0-alpha2`'s wrong notes at
+the attack. On a 45 s take of picked single notes, 10 extra notes for 30
+played instead of 19 (`v1-0-alpha2`: 9); on the training code's
+validation set, as the player decodes, 8 % fewer notes (precision
+within 50 ms 0.350 → 0.389, recall 0.626 → 0.640), for 3.3 ms more
+median latency (6.5 → 9.8 ms; `v1-0-alpha2` 11.9 ms).
 
 Against `v1-0-alpha2` as bundled, its bends are the same on GuitarSet's
 real bends (46 % missed against 47 %, a median 54 % of each bend's peak
 reached, as many false bends) and its note-on F1 on validation as the
-player decodes is 0.262 (0.242), mostly thanks to its tuned decoder:
-`v1-0-alpha2` with the same retuning would reach 0.281. In the author's
+player decodes was 0.262 (0.242) with the frame threshold at 0.3, mostly
+thanks to that tuning: `v1-0-alpha2` with the same retuning would reach
+0.281. Note-on F1 counts only notes within 10 ms, so it favours the
+faster, noisier setting; at 0.5 it is 0.244. In the author's
 listening it is about as good. Its known weaknesses are `v1-0-alpha2`'s,
 and a few more bends come out as new notes.
 

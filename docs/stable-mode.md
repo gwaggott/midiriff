@@ -88,3 +88,28 @@ Tests: the transcriber matches the reference's notes and bends on
 the loader reads the settings, defaults them before version 7 and
 refuses bad ones; the plugin's Stable port gives the core's notes with
 stable mode on, and fewer than without.
+
+## The lite model's frame threshold (2026-12-15)
+
+With Stable on, the user heard fewer wrong notes but found the added
+latency noticeable, and `v1-0-alpha2-lite` played more wrong notes at
+the attack than `v1-0-alpha2`. The cause was its decoder: a frame
+threshold of 0.3 (tuned for note-on F1 within 10 ms, which rewards
+speed) against `v1-0-alpha2`'s 0.5, so a pitch the model only guesses
+at a pick counts as sounding. Lite with the training code's validation
+set, as the player decodes, within 50 ms:
+
+| lite's decoder | notes (53,556 labelled) | precision | recall | median latency |
+|---|---|---|---|---|
+| frame threshold 0.3 (as bundled) | 95,721 | 0.350 | 0.626 | 6.5 ms |
+| 0.4 | 91,106 | 0.372 | 0.633 | 8.1 ms |
+| **0.5** | 88,038 | 0.389 | 0.640 | 9.8 ms |
+| 0.5, Stable at 2 frames | 85,273 | 0.404 | 0.643 | 11.4 ms |
+| 0.5, Stable (4 frames) | 75,877 | 0.446 | 0.632 | 13.9 ms |
+
+On the 45 s take: 19 extra notes at 0.3, 10 at 0.5 (`v1-0-alpha2` 9).
+`models/v1-0-alpha2-lite.g2m` is now the same weights re-exported with
+the frame threshold at 0.5, as format version 7 (Stable off). Against
+the reference on the take: plain MIDI identical, outputs within 1.8e-5,
+the MPE file identical decoding the reference's outputs (end to end, one
+bend of 569 messages a step apart, the usual 14-bit rounding).
