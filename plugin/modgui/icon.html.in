@@ -10,7 +10,7 @@
       <h3>MODEL</h3>
       <div class="mr-model-row"><label class="mr-field mr-model-choice"><span>Model</span><select mod-role="input-control-port" mod-port-symbol="model_choice" mod-widget="select" title="Model">@LV2_OPTIONS@</select></label>
         <div class="mr-model-info"><span class="mr-model-status" role="status">Waiting for model status</span><span class="mr-model-format">Format —</span></div>
-        <label class="mr-field mr-stable"><span>Stable</span><select mod-role="input-control-port" mod-port-symbol="stable" mod-widget="select" title="Stable: fewer wrong notes as a note starts, for a few ms more latency">@LV2_OPTIONS@</select></label>
+        <label class="mr-field mr-stable"><span>Stable tracking <small>(adds latency)</small></span><select mod-role="input-control-port" mod-port-symbol="stable" mod-widget="select" title="Stable tracking: fewer wrong notes as a note starts, for a few ms more latency">@LV2_OPTIONS@</select></label>
       </div>
     </section>
     <div class="mr-grid">

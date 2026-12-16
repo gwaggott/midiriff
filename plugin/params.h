@@ -262,7 +262,7 @@ inline void init(std::uint32_t index, Parameter& p) {
         case kStable:
             p.hints = kParameterIsAutomatable | kParameterIsBoolean | kParameterIsInteger;
             p.symbol = "stable";
-            p.name = "Stable";
+            p.name = "Stable tracking";
             p.description = "Fewer wrong notes as a note starts, for about 3-5 ms more latency: each note waits until "
                             "the model has heard its pitch for a few frames in a row (the model's stable_frames, "
                             "4 = 5.3 ms by default) before it starts.";

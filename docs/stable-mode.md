@@ -7,7 +7,7 @@ The training code added a **stable mode** to the decoder and made it
 mode") and "Versions". In brief:
 - Two new decoder settings: `stable` (0 or 1, off in every export) and
   `stable_frames` (frames, at least 1; 4 by default). The plugin's
-  **Stable** control turns the mode on, with the file's `stable_frames`.
+  **Stable tracking** control (named Stable until 2026-12-16, with "(adds latency)" under its name) turns the mode on, with the file's `stable_frames`.
 - New state per pitch: `run`, the active frames in a row since the
   pitch's last onset edge.
 - With `stable` on, every note started by an onset waits until its frame

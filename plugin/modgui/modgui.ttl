@@ -29,7 +29,7 @@
             [ lv2:index 11 ; lv2:symbol "sustain" ; lv2:name "Sustain" ] ,
             [ lv2:index 12 ; lv2:symbol "output_level" ; lv2:name "Output Level" ] ,
             [ lv2:index 13 ; lv2:symbol "output_mute" ; lv2:name "Mute" ] ,
-            [ lv2:index 14 ; lv2:symbol "stable" ; lv2:name "Stable" ] ;
+            [ lv2:index 14 ; lv2:symbol "stable" ; lv2:name "Stable tracking" ] ;
         modgui:monitoredOutputs
             [ lv2:symbol "input_level" ] ,
             [ lv2:symbol "note_count" ] ,
