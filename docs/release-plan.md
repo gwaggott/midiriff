@@ -647,5 +647,13 @@ Each step is a commit on `player-release` with tests. CI runs from step 7.
    their model: the state names a bundled model (`bundled:v1-0-alpha2`),
    not its place in the menu. Released as v1.0-alpha4.
 
+   **2026-12-20:** format version 7 (`docs/stable-mode.md`): the Stable
+   tracking control, and `v1-0-alpha2-lite` re-exported with the frame
+   threshold at 0.5 for fewer wrong notes at the attack. The bundled
+   models renamed `v1-0-alpha3-lite` and `v1-0-alpha3` (the same
+   networks; the old names in saved state still load them). With the
+   MOD GUI (PR 2) and the LVGL UI laid out as it. Released as
+   v1.0-alpha5, from CI's packages for 25493ee.
+
 Steps 2–4 are independent of each other and of the UI. Step 8 is in
 the training code and can run whenever the GPU is free.
