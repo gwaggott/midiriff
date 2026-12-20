@@ -14,15 +14,15 @@ playing.
 ## Build
 
 CI's `linux-arm64` job (`.github/workflows/player.yml`) builds every format
-for 64-bit ARM Linux, tests it, and packages it with `v1-0-alpha2-lite.g2m` (the default) and
-`v1-0-alpha2.g2m` bundled and a `raspberry-pi/` folder (`start-midiriff.sh` and this file):
+for 64-bit ARM Linux, tests it, and packages it with `v1-0-alpha3-lite.g2m` (the default) and
+`v1-0-alpha3.g2m` bundled and a `raspberry-pi/` folder (`start-midiriff.sh` and this file):
 copy its `LV2/midiriff.lv2` to `~/.lv2` on the Pi. It is built on Ubuntu 22.04,
 whose older C library also runs on Raspberry Pi OS (Debian 12 and 13).
 
 Tried 2026-12-04 with the v1.0-alpha4 release's
 `midiriff-1.0.0-linux-aarch64.zip` on the Pi above (Debian 13): its
 `midiriff.lv2` copied to `~/.lv2` (no libraries missing), started with
-`start-midiriff.sh`, the bundled `v1-0-alpha2-lite` playing (Plain output,
+`start-midiriff.sh`, the bundled `v1-0-alpha3-lite` playing (Plain output,
 Natural bends, Virtual FM-1 as the synth). 2 xruns while the chain started,
 none after, and it played fine (the user).
 
@@ -52,8 +52,8 @@ and projected at 0.999, on the Pi (`g2m-bench`, mean per block against the
 
 | Model | MACs per block | µs per block | Budget | Measured |
 |---|---|---|---|---|
-| `v1-0-alpha2-lite` (the default since v1.0-alpha4) | 676 k | 323–339 (p99 397–428) | 25 % | 2026-12-02, `--seconds 30` |
-| `v1-0-alpha2` | 1.05 M | 509 | 38 % | 2026-11-28, with the rational `tanh` (547 µs, 41 %, before it; `performance-plan.md`, step 5) |
+| `v1-0-alpha3-lite` (the default since v1.0-alpha4) | 676 k | 323–339 (p99 397–428) | 25 % | 2026-12-02, `--seconds 30` |
+| `v1-0-alpha3` | 1.05 M | 509 | 38 % | 2026-11-28, with the rational `tanh` (547 µs, 41 %, before it; `performance-plan.md`, step 5) |
 | `v1-0-alpha` (no longer bundled) | 1.04 M | 543 | 41 % | 2026-11-23, before the rational `tanh` |
 
 `mdm-pitch-offset-p999-f16` took 513 µs (38 %) on 2026-11-23. On the Pi
@@ -69,11 +69,11 @@ variables at the top: the card (`hw:Stomp`), the period (256 frames, 3
 periods), the dry input, the outputs and the synth. Logs go to
 `~/midiriff-logs/`.
 
-The player starts with the first bundled model (`v1-0-alpha2-lite` in the
+The player starts with the first bundled model (`v1-0-alpha3-lite` in the
 release packages). Others, through mod-host's commands (port 5555), after
 the script:
 
-- another bundled model: `param_set 0 model_choice 2` (`v1-0-alpha2`);
+- another bundled model: `param_set 0 model_choice 2` (`v1-0-alpha3`);
 - a model file: `patch_set 0 https://github.com/gwaggott/midiriff#model
   /path/to/model.g2m`;
 - the output: `param_set 0 output_mode 1` (MPE), `param_set 0 bend_mode 3`

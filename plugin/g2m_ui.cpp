@@ -742,7 +742,7 @@ private:
     // current model, with a warning.
     std::string apply_model(const std::string& model) {
         if (model.compare(0, sizeof kBundledPrefix - 1, kBundledPrefix) == 0) {
-            std::string name = model.substr(sizeof kBundledPrefix - 1);
+            std::string name = current_bundled_name(model.substr(sizeof kBundledPrefix - 1));
             for (int i = 0; i < kBundledModelCount; ++i)
                 if (name == kBundledModels[i]) {
                     change(kModelChoice, static_cast<float>(i + 1));

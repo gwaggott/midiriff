@@ -1142,9 +1142,30 @@ bool wait_for_model(Host& host, const std::string& model) {
     return false;
 }
 
-bool bundled_test_models() {
-    return kBundledModelCount == 2 && std::strcmp(kBundledModels[0], "small") == 0 &&
-           std::strcmp(kBundledModels[1], "mpe") == 0;
+// Whether the build bundles these two models, in this order
+bool bundled_models_are(const char* first, const char* second) {
+    return kBundledModelCount == 2 && std::strcmp(kBundledModels[0], first) == 0 &&
+           std::strcmp(kBundledModels[1], second) == 0;
+}
+
+bool bundled_test_models() { return bundled_models_are("small", "mpe"); }
+
+// A session or preset saved with a bundled model's old name loads it by its
+// new name: run with the release's models bundled
+TEST(bundled_renamed_model) {
+    if (!lv2->plugin || !bundled_models_are("v1-0-alpha3-lite", "v1-0-alpha3")) return;
+    Host host(lv2->plugin, 48000);
+    host.model_choice = 1;
+    host.run_silence(64);
+    CHECK(wait_for_model(host, "bundled:v1-0-alpha3-lite"));
+    host.set_model("bundled:v1-0-alpha2");
+    CHECK(wait_for_model(host, "bundled:v1-0-alpha3"));
+    host.run_silence(64);
+    CHECK(host.model_loaded == 2 && host.model_error == 0);
+    host.set_model("bundled:v1-0-alpha2-lite");
+    CHECK(wait_for_model(host, "bundled:v1-0-alpha3-lite"));
+    host.run_silence(64);
+    CHECK(host.model_loaded == 1 && host.model_error == 0);
 }
 
 TEST(bundled_default_model) {

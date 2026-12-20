@@ -215,7 +215,15 @@ protected:
     void setState(const char* key, const char* value) override {
         if (std::strcmp(key, "model") != 0) return;
         std::lock_guard<std::mutex> guard(path_mutex_);
-        if (*value) load_value(value, bundled_choice(value));
+        if (!*value) return;
+        std::string model = current_value(value);
+        load_value(model, bundled_choice(model));
+    }
+
+    // A state value with a renamed bundled model's current name
+    static std::string current_value(const std::string& value) {
+        if (value.compare(0, sizeof kBundledPrefix - 1, kBundledPrefix) != 0) return value;
+        return kBundledPrefix + g2m::param::current_bundled_name(value.substr(sizeof kBundledPrefix - 1));
     }
 
     void activate() override {

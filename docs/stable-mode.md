@@ -113,3 +113,7 @@ the frame threshold at 0.5, as format version 7 (Stable off). Against
 the reference on the take: plain MIDI identical, outputs within 1.8e-5,
 the MPE file identical decoding the reference's outputs (end to end, one
 bend of 569 messages a step apart, the usual 14-bit rounding).
+
+On 2026-12-20 the bundled models were renamed `v1-0-alpha3-lite` and
+`v1-0-alpha3` (the same files) for format version 7; sessions and presets
+that name the old names load them.

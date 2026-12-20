@@ -11,10 +11,23 @@
 #include <g2m/note_name.h>
 
 #include <cstdint>
+#include <string>
 
 namespace g2m::param {
 
 using namespace DISTRHO_NAMESPACE;
+
+// A bundled model's current name: the bundled models renamed since a
+// release, so a session or preset that names one by its old name loads it
+inline std::string current_bundled_name(const std::string& name) {
+    static const char* const renamed[][2] = {
+        {"v1-0-alpha2-lite", "v1-0-alpha3-lite"},  // 2026-12-20, format version 7
+        {"v1-0-alpha2", "v1-0-alpha3"},
+    };
+    for (const auto& r : renamed)
+        if (name == r[0]) return r[1];
+    return name;
+}
 
 constexpr int kNoteSlots = 6;  // notes shown on parameters: the lowest held
 constexpr float kMeterFloorDb = -90.0f;  // the Input Level's floor
