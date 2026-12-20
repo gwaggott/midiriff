@@ -11,10 +11,23 @@
 #include <g2m/note_name.h>
 
 #include <cstdint>
+#include <string>
 
 namespace g2m::param {
 
 using namespace DISTRHO_NAMESPACE;
+
+// A bundled model's current name: the bundled models renamed since a
+// release, so a session or preset that names one by its old name loads it
+inline std::string current_bundled_name(const std::string& name) {
+    static const char* const renamed[][2] = {
+        {"v1-0-alpha2-lite", "v1-0-alpha3-lite"},  // 2026-12-20, format version 7
+        {"v1-0-alpha2", "v1-0-alpha3"},
+    };
+    for (const auto& r : renamed)
+        if (name == r[0]) return r[1];
+    return name;
+}
 
 constexpr int kNoteSlots = 6;  // notes shown on parameters: the lowest held
 constexpr float kMeterFloorDb = -90.0f;  // the Input Level's floor
@@ -27,7 +40,7 @@ enum Param : std::uint32_t {
     kOutputMode = kNote1 + kNoteSlots, kBendRange, kModelChoice,
     kGateThreshold, kGateRelease, kOutputLevel, kOutputMute,
     kSustainMode, kSustainCc, kSustain, kSustainState, kBendMode,
-    kModelLoaded, kModelFormat, kModelError, kParamCount
+    kModelLoaded, kModelFormat, kModelError, kStable, kParamCount
 };
 
 // kModelError's values
@@ -258,6 +271,15 @@ inline void init(std::uint32_t index, Parameter& p) {
             p.enumValues.values = new ParameterEnumerationValue[3]{ParameterEnumerationValue(0.0f, "None"),
                                                                    ParameterEnumerationValue(1.0f, "Couldn't load"),
                                                                    ParameterEnumerationValue(2.0f, "Wrong sample rate")};
+            break;
+        case kStable:
+            p.hints = kParameterIsAutomatable | kParameterIsBoolean | kParameterIsInteger;
+            p.symbol = "stable";
+            p.name = "Stable tracking";
+            p.description = "Fewer wrong notes as a note starts, for about 3-5 ms more latency: each note waits until "
+                            "the model has heard its pitch for a few frames in a row (the model's stable_frames, "
+                            "4 = 5.3 ms by default) before it starts.";
+            p.ranges = ParameterRanges(0.0f, 0.0f, 1.0f);
             break;
         default:
             if (index >= kNote1 && index < kNote1 + kNoteSlots) init_note_parameter(index - kNote1, p);

@@ -230,6 +230,8 @@ bool set_decoder(g2m::DecoderSettings& d, const std::string& assignment) {
     else if (key == "slide_threshold") d.slide_threshold = static_cast<float>(value);
     else if (key == "bend_dead_band") d.bend_dead_band = static_cast<float>(value);
     else if (key == "bend_range" && value >= 1 && value <= g2m::kMaxBendRange) d.bend_range = static_cast<int>(value);
+    else if (key == "stable" && (value == 0 || value == 1)) d.stable = value == 1;
+    else if (key == "stable_frames" && value >= 1 && value <= 1 << 20) d.stable_frames = static_cast<int>(value);
     else return false;
     return true;
 }

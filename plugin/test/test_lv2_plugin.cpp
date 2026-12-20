@@ -156,6 +156,7 @@ public:
         connect(plugin, "model_loaded", &model_loaded);
         connect(plugin, "model_format", &model_format);
         connect(plugin, "model_error", &model_error);
+        connect(plugin, "stable", &stable);
         lilv_instance_activate(instance_);
         lv2_atom_forge_init(&forge_, &features.map);
     }
@@ -271,6 +272,7 @@ public:
     float sustain_state = 0;  // output
     float bend_mode = 0;  // natural
     float model_loaded = 0, model_format = 0, model_error = 0;  // outputs
+    float stable = 0;
     bool check_through = true;  // the gate is off and the output level 0 dB
     std::vector<float> output;  // the audio output of every run
     long run_allocations = 0;  // made inside the plugin's run()
@@ -390,7 +392,7 @@ std::vector<float> test_audio() {
 // rate other than the model's, the audio goes through g2m::Resampler and
 // each event on the input sample that completed its frame's last sample.
 std::vector<Midi> expected_midi(const std::vector<float>& audio, int channel = 1, float onset_threshold = 0,
-                                int rate = 48000) {
+                                int rate = 48000, bool stable = false) {
     struct Collect : g2m::EventSink {
         std::vector<Midi> events;
         int channel;
@@ -402,9 +404,10 @@ std::vector<Midi> expected_midi(const std::vector<float>& audio, int channel = 1
     } sink;
     sink.channel = channel;
     g2m::Transcriber transcriber(g2m::load_model(kModel).model);
-    if (onset_threshold > 0) {
+    if (onset_threshold > 0 || stable) {
         g2m::DecoderSettings settings = transcriber.decoder_settings();
-        settings.onset_threshold = onset_threshold;
+        if (onset_threshold > 0) settings.onset_threshold = onset_threshold;
+        settings.stable = stable;
         transcriber.set_decoder_settings(settings);
     }
     int model_rate = transcriber.model().config.sample_rate;
@@ -537,9 +540,10 @@ TEST(bundle_ports) {
                              "note_2",      "note_3",     "note_4",     "note_5",      "note_6",
                              "output_mode", "bend_range", "model_choice", "gate_threshold", "gate_release",
                              "output_level", "output_mute", "sustain_mode", "sustain_cc", "sustain",
-                             "sustain_state", "bend_mode", "model_loaded", "model_format", "model_error"};
-    CHECK(lilv_plugin_get_num_ports(lv2->plugin) == 30);
-    for (std::uint32_t i = 0; i < 30; ++i) {
+                             "sustain_state", "bend_mode", "model_loaded", "model_format", "model_error",
+                             "stable"};
+    CHECK(lilv_plugin_get_num_ports(lv2->plugin) == 31);
+    for (std::uint32_t i = 0; i < 31; ++i) {
         const LilvPort* port = lilv_plugin_get_port_by_index(lv2->plugin, i);
         CHECK(port && std::strcmp(lilv_node_as_string(lilv_port_get_symbol(lv2->plugin, port)), symbols[i]) == 0);
     }
@@ -807,6 +811,23 @@ TEST(onset_threshold) {
     CHECK(host.midi == expected_midi(audio));
 }
 
+// Stable: the core decoder's stable mode, with the model's stable_frames
+TEST(stable) {
+    if (!lv2->plugin || kBundledModelCount) return;  // a bundled default model would already be loaded
+    std::vector<float> audio = test_audio();
+    std::vector<Midi> off;
+    for (float stable : {0.0f, 1.0f}) {
+        Host host(lv2->plugin, 48000);
+        host.stable = stable;
+        load(host);
+        std::mt19937 rng(7);
+        host.run_audio(audio, rng);
+        CHECK_MSG(host.midi == expected_midi(audio, 1, 0, 48000, stable > 0), "stable %g", stable);
+        if (stable == 0) off = host.midi;
+        else CHECK_MSG(host.midi.size() < off.size(), "%zu events with Stable, %zu without", host.midi.size(), off.size());
+    }
+}
+
 TEST(input_level_meter) {
     if (!lv2->plugin || kBundledModelCount) return;  // a bundled default model would already be loaded
     Host host(lv2->plugin, 48000);  // no model needed
@@ -939,7 +960,7 @@ TEST(lv2_presets_are_the_factory_presets) {
         lilv_node_free(min);
         lilv_node_free(max);
     }
-    CHECK(info.size() == 12);
+    CHECK(info.size() == 13);
 
     LilvNode* preset_class = lilv_new_uri(lv2->world, LV2_PRESETS__Preset);
     LilvNode* label = lilv_new_uri(lv2->world, LILV_NS_RDFS "label");
@@ -1027,7 +1048,7 @@ TEST(programs_keep_model_and_sustain) {
         Host defaults(lv2->plugin, 48000);
         for (const char* symbol : {"input_gain", "midi_channel", "onset_threshold", "output_mode", "bend_range",
                                    "gate_threshold", "gate_release", "output_level", "output_mute", "sustain_mode",
-                                   "sustain_cc", "bend_mode"}) {
+                                   "sustain_cc", "bend_mode", "stable"}) {
             float want = defaults.control(symbol);  // the Host starts each port at its default
             for (const auto& [name, value] : factory[k].parameters)
                 if (name == symbol) want = value;
@@ -1121,9 +1142,30 @@ bool wait_for_model(Host& host, const std::string& model) {
     return false;
 }
 
-bool bundled_test_models() {
-    return kBundledModelCount == 2 && std::strcmp(kBundledModels[0], "small") == 0 &&
-           std::strcmp(kBundledModels[1], "mpe") == 0;
+// Whether the build bundles these two models, in this order
+bool bundled_models_are(const char* first, const char* second) {
+    return kBundledModelCount == 2 && std::strcmp(kBundledModels[0], first) == 0 &&
+           std::strcmp(kBundledModels[1], second) == 0;
+}
+
+bool bundled_test_models() { return bundled_models_are("small", "mpe"); }
+
+// A session or preset saved with a bundled model's old name loads it by its
+// new name: run with the release's models bundled
+TEST(bundled_renamed_model) {
+    if (!lv2->plugin || !bundled_models_are("v1-0-alpha3-lite", "v1-0-alpha3")) return;
+    Host host(lv2->plugin, 48000);
+    host.model_choice = 1;
+    host.run_silence(64);
+    CHECK(wait_for_model(host, "bundled:v1-0-alpha3-lite"));
+    host.set_model("bundled:v1-0-alpha2");
+    CHECK(wait_for_model(host, "bundled:v1-0-alpha3"));
+    host.run_silence(64);
+    CHECK(host.model_loaded == 2 && host.model_error == 0);
+    host.set_model("bundled:v1-0-alpha2-lite");
+    CHECK(wait_for_model(host, "bundled:v1-0-alpha3-lite"));
+    host.run_silence(64);
+    CHECK(host.model_loaded == 1 && host.model_error == 0);
 }
 
 TEST(bundled_default_model) {

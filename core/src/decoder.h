@@ -1,7 +1,8 @@
 // Frame outputs → note events, per pitch, one frame at a time
-// (the format spec's "Decoder", format version 4: the late
-// fallback, the MPE heads taken at each note-on, and each sounding note's
-// pitch bend; reference.py's Decoder).
+// (the format spec's "Decoder", format version 7: the late
+// fallback, the MPE heads taken at each note-on, each sounding note's
+// pitch bend and stable mode; reference.py's Decoder, without version 7's
+// training-only bend decoding).
 #pragma once
 
 #include <g2m/model.h>
@@ -127,15 +128,28 @@ public:
             bool fell = p.risen && p.low >= s.off_frames;
             bool never_rose = !p.risen && !active && p.age >= s.frame_wait;
 
+            p.run = edge ? (active ? 1 : 0) : (active ? p.run + 1 : 0);
             bool accepted = edge && !(p.note_on && active && o < s.retrigger_threshold);
-            bool at_once = accepted && (s.gate_frames == 0 || active || o >= s.strong_onset);
             bool waited = p.waiting && !edge;
-            bool confirmed = waited && active;
-            bool expired = waited && !active && p.wait_age >= s.gate_frames;
+            bool at_once, confirmed;
+            if (s.stable) {
+                // every onset waits for stable_frames active frames in a row from its edge
+                bool pending = waited || accepted;
+                bool ready = pending && p.run >= s.stable_frames;
+                at_once = ready && edge;
+                confirmed = ready && !edge;
+                bool expired = pending && !ready &&
+                               (edge ? 0 : p.wait_age) >= std::int64_t(s.gate_frames) + s.stable_frames - 1;
+                p.waiting = pending && !ready && !expired;
+            } else {
+                at_once = accepted && (s.gate_frames == 0 || active || o >= s.strong_onset);
+                confirmed = waited && active;
+                bool expired = waited && !active && p.wait_age >= s.gate_frames;
+                p.waiting = (waited && !confirmed && !expired) || (accepted && !at_once);
+            }
             bool start = at_once || confirmed;
             p.start_velocity = confirmed ? p.wait_velocity : v;
             if (k && start) keep(start_heads_, confirmed ? wait_heads_.data() + i * k : current());
-            p.waiting = (waited && !confirmed && !expired) || (accepted && !at_once);
             if (edge) {
                 p.wait_age = 0;
                 p.wait_velocity = v;
@@ -145,7 +159,8 @@ public:
             p.ends = p.note_on && (start || fell || never_rose);
             // late fallback: a pitch with no note (and no gated onset
             // waiting) whose frame probability has stayed high
-            bool late = s.fallback_frames > 0 && p.high == s.fallback_frames &&
+            std::int64_t needed = s.stable ? std::max(s.fallback_frames, s.stable_frames) : s.fallback_frames;
+            bool late = s.fallback_frames > 0 && p.high == needed &&
                         !((p.note_on && !p.ends) || start || p.waiting);
             if (late) {
                 start = true;
@@ -197,6 +212,7 @@ private:
         std::int64_t age = 0;  // frames since the note started
         std::int64_t wait_age = 0;
         float wait_velocity = 0;
+        std::int64_t run = 0;  // active frames in a row since the onset edge (stable mode)
         std::int64_t high = 0;  // frames in a row at or above the fallback threshold
         float high_velocity = 0;  // velocity output in the first of them
         int bend_value = kBendCentre;  // the note's last pitch-bend value, carried or sent

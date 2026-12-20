@@ -64,7 +64,7 @@ To bundle models, list them, the default first; each format gets a copy
 in its resources folder (`midiriff-models/` next to the `.clap` file):
 
 ```bash
-cmake -B build/local -DG2M_BUNDLED_MODELS="models/v1-0-alpha2-lite.g2m;models/my-model.g2m"
+cmake -B build/local -DG2M_BUNDLED_MODELS="models/v1-0-alpha3-lite.g2m;models/my-model.g2m"
 ```
 
 Bundle only models you may share in a build you give to others
@@ -85,10 +85,10 @@ packages on Linux x86_64 and ARM64 (Ubuntu 22.04; the ARM64 package, with
 a `raspberry-pi/` folder, is for the Raspberry Pi), Windows x64 (MSVC, Ninja) and
 macOS universal (arm64 and x86_64, 10.15 or later) on every push, and
 keeps each zip as a build artifact, as is (not zipped again). Its packages bundle
-two models, `models/v1-0-alpha2-lite.g2m` (the default) and
-`models/v1-0-alpha2.g2m` (the only models in the repository; `MODELS.md`
+two models, `models/v1-0-alpha3-lite.g2m` (the default) and
+`models/v1-0-alpha3.g2m` (the only models in the repository; `MODELS.md`
 has their data and credits), built in a second build directory,
-`build/release`, with `-DG2M_BUNDLED_MODELS="models/v1-0-alpha2-lite.g2m;models/v1-0-alpha2.g2m"
+`build/release`, with `-DG2M_BUNDLED_MODELS="models/v1-0-alpha3-lite.g2m;models/v1-0-alpha3.g2m"
 -DG2M_PACKAGE_SHAREABLE=ON` (the default first). The macOS and Windows builds aren't signed.
 
 `.github/workflows/artifact-cleanup.yml` runs daily and deletes build
@@ -104,8 +104,8 @@ The LV2 plugin runs headless on a Raspberry Pi 4 with a synth, in
 mod-host under JACK: [`docs/raspberry-pi.md`](docs/raspberry-pi.md), with
 `packaging/raspberry-pi/start-midiriff.sh` to start it. It needs a format
 version 6 (float16) model, as the bundled ones are (projected too): the
-default `v1-0-alpha2-lite` takes 25 % of the Pi 4's real-time budget,
-`v1-0-alpha2` 38 %.
+default `v1-0-alpha3-lite` takes 25 % of the Pi 4's real-time budget,
+`v1-0-alpha3` 38 %.
 
 ## MOD / MODEP
 
@@ -128,10 +128,11 @@ for details.
 ## Models
 
 A model is a `.g2m` file exported by the training code, which isn't
-public yet. The player bundles two (`MODELS.md`): `v1-0-alpha2-lite`, the
-default, and `v1-0-alpha2`, chosen in its Model menu; **Load file...** in its window loads others. It reads format versions
-1 to 6: version 5 has projected gated layers, about a quarter fewer
-multiply-adds; version 6 stores the weights as float16, half the size.
+public yet. The player bundles two (`MODELS.md`): `v1-0-alpha3-lite`, the
+default, and `v1-0-alpha3`, chosen in its Model menu; **Load file...** in its window loads others. It reads format versions
+1 to 7: version 5 has projected gated layers, about a quarter fewer
+multiply-adds; version 6 stores the weights as float16, half the size;
+version 7 adds the decoder's stable mode (below).
 The format's specification is kept with the training code; until that is
 published, the loader (`core/src/model_file.cpp`) and the network and
 decoder in `core/src/` are its public description.
@@ -143,6 +144,17 @@ the first note after a silence, the note still starts once the model's
 5–30 ms late, rather than not at all. On the model's
 validation set it lifts recall for pitches not played in the previous
 3 s from 0.15 to 0.83. A version 1 file plays with the fallback off.
+
+The **Stable tracking** control (off by default) is for fewer wrong notes as a
+note starts. At a pick the model is briefly unsure of the pitch: a note a
+semitone or two away, or the one played just before, can sound for
+20–30 ms before the right one. With Stable tracking on, each note waits until the
+model has heard its pitch for a few blocks in a row (the model's
+`stable_frames`, 4 blocks, 5.3 ms, for models before format version 7).
+On the training code's validation set that removes about 12% of the
+notes played, mostly wrong ones, for about 3 ms more median latency,
+and 4 ms on real guitar recordings. `docs/stable-mode.md` has the
+measurements.
 
 Every model is for 48 kHz input; the player resamples other rates for
 it (below). The player refuses a file whose format
@@ -211,7 +223,8 @@ and automation work too.
 | Sustain Mode | What the sustain pedal does to the notes it sends. **Piano** (the default): notes that end while the pedal is down sound on until it comes up; a note played again is restarted. **Sostenuto**: only the notes sounding when the pedal goes down sound on. **Freeze**: the notes sounding when the pedal goes down sound on, without bends, and no new notes start until it comes up. **Off**. |
 | Sustain CC | The controller on the plugin's MIDI input that works the pedal, on any channel, down at 64 and above: 64 (the default) is a sustain pedal, 66 sostenuto. |
 | Sustain | Holds the pedal down: for automation, or hosts that can't send MIDI to an audio effect. Either this or the CC puts the pedal down. |
-| Onset Threshold | How sure the model must be before a note starts. 0 ("Model default") uses the model's tuned value: 0.35 for `v1-0-alpha2-lite`, 0.45 for `v1-0-alpha2`. Lower for more notes, higher for fewer false ones. The late fallback, if the model has it, still starts notes the onset misses. |
+| Onset Threshold | How sure the model must be before a note starts. 0 ("Model default") uses the model's tuned value: 0.35 for `v1-0-alpha3-lite`, 0.45 for `v1-0-alpha3`. Lower for more notes, higher for fewer false ones. The late fallback, if the model has it, still starts notes the onset misses. |
+| Stable tracking | Off (the default) or on: fewer wrong notes as a note starts (a neighbouring pitch, or the one played just before), for about 3–5 ms more latency. Each note waits until the model has heard its pitch for a few blocks in a row (see [Models](#models)). |
 
 | Output | |
 |---|---|
@@ -359,7 +372,7 @@ build/core/g2m-bench --model models/M.g2m [--wav IN.wav] [--stages]
   its 1,333 µs budget. For the bundled models (mean µs per block, with the
   share of the budget):
 
-  | Machine | `v1-0-alpha2-lite` | `v1-0-alpha2` |
+  | Machine | `v1-0-alpha3-lite` | `v1-0-alpha3` |
   |---|---|---|
   | i9-12900F, performance core | 38 (3 %) | 63 (5 %) |
   | i9-12900F, efficiency core | 57 (4 %) | 98 (7 %) |
@@ -428,7 +441,7 @@ your option) any later version (`LICENSE`). It is distributed in the
 hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
 implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
-The bundled models, `models/v1-0-alpha2-lite.g2m` and
-`models/v1-0-alpha2.g2m`, are under CC BY 4.0 (`MODELS.md`, with the
+The bundled models, `models/v1-0-alpha3-lite.g2m` and
+`models/v1-0-alpha3.g2m`, are under CC BY 4.0 (`MODELS.md`, with the
 credits for their training data). The code by
 others in the plugin keeps its own licences (`THIRD_PARTY.md`).

@@ -19,6 +19,10 @@
 .mr-pedal{{{cns}}} .mr-model-row { display:flex; align-items:center; gap:12px; }
 .mr-pedal{{{cns}}} .mr-model-choice { flex:1; }
 .mr-pedal{{{cns}}} .mr-model-choice > span { display:none; }
+.mr-pedal{{{cns}}} .mr-field.mr-stable { flex:0 0 156px; display:flex; align-items:center; gap:8px; }
+.mr-pedal{{{cns}}} .mr-field.mr-stable > span { flex:1; text-align:right; line-height:12px; }
+.mr-pedal{{{cns}}} .mr-field.mr-stable > span small { display:block; font-size:8px; line-height:10px; color:#91aebd; }
+.mr-pedal{{{cns}}} .mr-field.mr-stable select { flex:0 0 62px; }
 .mr-pedal{{{cns}}} .mr-model-info { flex:1; display:flex; flex-direction:column; min-width:0; font-size:11px; line-height:15px; color:#91aebd; }
 .mr-pedal{{{cns}}} .mr-model-status { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .mr-pedal{{{cns}}} .mr-model-status.ready { color:#70e2b8; }

@@ -30,7 +30,9 @@ pitch-offset head, and also gets NAME.mpe.mid, reference.py's MPE output
 for the same events (from NAME.input.f32, not the WAV); `proj` is version
 5: `mpe`'s model with its gated layers projected (k = 5, none, 11, from its
 own activations on the input); `half` is version 6: `bend`'s model
-projected the same way, with float16 weights (and its NAME.mpe.mid).
+projected the same way, with float16 weights (and its NAME.mpe.mid);
+`stable` is version 7: `half`'s structure with stable mode on (3 frames),
+and its NAME.mpe.mid.
 """
 
 import json
@@ -107,6 +109,12 @@ MODELS['half'] = {
     'pitch_min': 40, 'n_pitches': 8, 'frames': 2000, 'seed': 5, 'quiet_onsets': [2, 5], 'version': 6,
     'decoder': MODELS['bend']['decoder'],
 }
+MODELS['stable'] = {
+    # format version 7: stable mode on, 3 frames, with the gate and fallback
+    'spec': MODELS['bend']['spec'], 'projections': [5, 0, 11], 'float16': True,
+    'pitch_min': 40, 'n_pitches': 8, 'frames': 2000, 'seed': 6, 'quiet_onsets': [2, 5], 'version': 7,
+    'decoder': {**MODELS['bend']['decoder'], 'stable': 1, 'stable_frames': 3},
+}
 HEAD_SCALE = 5.0
 # lowers the onset logits of a model's `quiet_onsets` pitches, so they often
 # sound without an onset: notes for the decoder's late fallback to find
@@ -150,6 +158,16 @@ def as_version_2(blob):
     return pack({**v2, 'format_version': 2}, tensors)
 
 
+def as_version_6(blob):
+    """A version 7 file with the version 7 settings at their defaults → the same model as version 6."""
+    header, tensors = reference.read_model(blob)
+    v7 = {k: header['decoder'][k] for k in reference.VERSION_7_DECODER}
+    assert all(v == reference.DECODER_DEFAULTS[k] for k, v in v7.items()), v7
+    v6 = {k: v for k, v in header.items() if k not in ('tensors', 'data_floats', 'data_crc32')}
+    v6['decoder'] = {k: v for k, v in header['decoder'].items() if k not in reference.VERSION_7_DECODER}
+    return pack({**v6, 'format_version': 6}, tensors)
+
+
 def write_vectors(name, settings):
     audio = bursts(settings['frames'], settings['seed'])
     m = make_model(settings['spec'], settings['n_pitches'], settings['seed'], audio, settings.get('quiet_onsets', ()))
@@ -161,6 +179,8 @@ def write_vectors(name, settings):
                         float16=settings.get('float16', False))
     if settings.get('version', 2) == 2:
         blob = as_version_2(blob)
+    if settings.get('version') == 6:  # written as version 7 since 2026-12-15
+        blob = as_version_6(blob)
     header, _ = reference.read_model(blob)
     assert header['format_version'] == settings.get('version', 2)
     player = reference.Player(*reference.read_model(blob))

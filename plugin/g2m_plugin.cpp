@@ -215,7 +215,15 @@ protected:
     void setState(const char* key, const char* value) override {
         if (std::strcmp(key, "model") != 0) return;
         std::lock_guard<std::mutex> guard(path_mutex_);
-        if (*value) load_value(value, bundled_choice(value));
+        if (!*value) return;
+        std::string model = current_value(value);
+        load_value(model, bundled_choice(model));
+    }
+
+    // A state value with a renamed bundled model's current name
+    static std::string current_value(const std::string& value) {
+        if (value.compare(0, sizeof kBundledPrefix - 1, kBundledPrefix) != 0) return value;
+        return kBundledPrefix + g2m::param::current_bundled_name(value.substr(sizeof kBundledPrefix - 1));
     }
 
     void activate() override {
@@ -528,15 +536,18 @@ private:
 
     // Onset Threshold: 0 means the model's own (tuned) threshold. Bend
     // Range: the range the bends are scaled to, whatever the model's (format
-    // version 4), so they match the RPN 0 sent.
+    // version 4), so they match the RPN 0 sent. Stable: stable mode (format
+    // version 7) with the model's stable_frames (4 before version 7).
     void apply_settings(int bend_range) {
         float threshold = params_[kOnsetThreshold];
         float wanted = threshold > 0.005f ? threshold : transcriber_->model().decoder.onset_threshold;
+        bool stable = params_[kStable] >= 0.5f;
         const g2m::DecoderSettings& now = transcriber_->decoder_settings();
-        if (wanted == now.onset_threshold && bend_range == now.bend_range) return;
+        if (wanted == now.onset_threshold && bend_range == now.bend_range && stable == now.stable) return;
         g2m::DecoderSettings settings = now;
         settings.onset_threshold = wanted;
         settings.bend_range = bend_range;
+        settings.stable = stable;
         transcriber_->set_decoder_settings(settings);
     }
 

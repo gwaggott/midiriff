@@ -267,6 +267,29 @@ TEST(loads_half) {
     CHECK(v5.model && !v5.model->float16_weights);
 }
 
+TEST(loads_stable) {
+    g2m::LoadResult r = g2m::load_model(kData + "/stable.g2m");
+    CHECK_MSG(r.model, "%s", r.error.c_str());
+    if (!r.model) return;
+    CHECK(r.model->format_version == 7 && r.model->float16_weights);
+    CHECK(r.model->decoder.stable && r.model->decoder.stable_frames == 3);
+    // before version 7: stable mode off, 4 frames
+    g2m::LoadResult v6 = g2m::load_model(kData + "/half.g2m");
+    CHECK(v6.model && !v6.model->decoder.stable && v6.model->decoder.stable_frames == 4);
+}
+
+TEST(rejects_bad_stable_settings) {
+    auto stable = [](const Edits& edits) { return edited(edits, "stable"); };
+    check_rejected(stable({{"\"stable\": 1", "\"stable\": 2"}}), "stable");
+    check_rejected(stable({{"\"stable_frames\": 3", "\"stable_frames\": 0"}}), "stable_frames");
+    check_rejected(stable({{"\"stable\": 1,", ""}}), "stable");
+    // version 7's bend decoding is training only: refused unless off
+    check_rejected(stable({{"\"bend_hold\": 0.0", "\"bend_hold\": 0.5"}}), "bend_hold isn't supported");
+    std::vector<std::uint8_t> zero = stable({{"\"bend_hold\": 0.0", "\"bend_hold\": 0"}});
+    g2m::LoadResult ok = g2m::load_model(zero.data(), zero.size());
+    CHECK_MSG(ok.model, "%s", ok.error.c_str());
+}
+
 TEST(rejects_bad_float16_files) {
     auto half = [](const Edits& edits) { return edited(edits, "half"); };
     check_rejected(half({{"\"weight_type\": \"float16\",", ""}}), "weight_type must be");
